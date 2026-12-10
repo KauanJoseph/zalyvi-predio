@@ -74,6 +74,12 @@ input{height:42px;border-radius:8px;border:1px solid #4a4f5a;background:#15171b;
 .nt header strong{color:#fff;font-size:12px}
 .nt p{margin:0;white-space:pre-wrap;word-wrap:break-word;line-height:1.4}.nt a{color:#8DAFC8;text-decoration:underline;word-break:break-all}
 .nt p.er{color:#ffb3b3}
+.nt{cursor:pointer}.nt:hover{background:#343944}.nt .prev{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.nt .mais{font-size:11px;color:#8DAFC8;margin-top:4px}
+#nmodal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}#nmodal[hidden]{display:none}
+#nmodal .cx{background:#202329;border:1px solid var(--led);border-left:4px solid var(--c);border-radius:14px;max-width:760px;width:100%;max-height:85vh;display:flex;flex-direction:column}
+#nmodal header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #333}#nmodal header small{color:var(--mut)}
+#nmodal .corpo{overflow:auto;padding:14px 16px;white-space:pre-wrap;word-wrap:break-word;line-height:1.5;font-size:14px}#nmodal .corpo a{color:#8DAFC8;word-break:break-all}#nmodal .er{color:#ffb3b3}
+#nmodal button{background:#2c3038;color:#fff;border:1px solid #444;border-radius:8px;padding:6px 10px;cursor:pointer}
 @media(max-width:600px){#gav,#painel{left:8px;right:8px;width:auto}#notif{left:8px;right:8px;width:auto;top:auto;bottom:34px;max-height:55%}}
 button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 </style>
@@ -97,6 +103,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-o
 <button class="btn led" id="voltar">← Voltar ao prédio</button>
 <aside id="painel" aria-live="polite"></aside>
 <aside id="notif" hidden><h2 id="ntit">Notificações<span class="seta" id="nseta">▲</span></h2><div id="nlista"></div></aside>
+<div id="nmodal" hidden><div class="cx"><header><div><strong id="nmt"></strong> <small id="nmd"></small></div><div><button id="nmc">Copiar</button> <button id="nmx">✕ Fechar</button></div></header><div class="corpo" id="nmb"></div></div></div>
 <aside id="gav" aria-live="polite"><h2><span id="gtit"></span><button class="x" id="gfecha" aria-label="Fechar">×</button></h2><div id="gcorpo"></div>
   <form id="fchat" hidden><textarea id="ctxt" maxlength="2000" placeholder="Escreva para o Gerente…" required></textarea><button>Enviar</button></form></aside>
 <div class="modal" id="mlogin"><form id="flogin">
@@ -164,13 +171,23 @@ $("ntit").onclick=()=>{const f=$("notif").classList.toggle("fechado");try{localS
   if(!f)marcarVisto();$("nseta").textContent=f?"▼":"▲"};
 function marcarVisto(){const m=ponto.reduce((a,p)=>Math.max(a,p.id||0),0);if(m>nVisto){nVisto=m;try{localStorage.setItem("znvisto",m)}catch(e){}}}
 const linkar=s=>s.replace(/https?:\/\/[^\s<>"']+/g,u=>{const c=u.replace(/[.,;:)\]]+$/,"");return `<a href="${c}" target="_blank" rel="noopener noreferrer">${c.length>60?c.slice(0,57)+"…":c}</a>${u.slice(c.length)}`});
+const tk=t=>t?"≈ "+(t>=1000?(t/1000).toFixed(1).replace(".0","").replace(".",",")+"k":t)+" tokens":"tokens não informados";
+function abrirNota(id){const p=ponto.find(x=>x.id===id);if(!p)return;const pf=PERFIL[p.agente]||[p.agente,0x8DAFC8];
+  $("nmodal").querySelector(".cx").style.setProperty("--c",hexcss(pf[1]));$("nmt").textContent=pf[0];
+  $("nmd").textContent=new Date(p.criado_em).toLocaleString("pt-BR")+" · "+tk(p.tokens);
+  $("nmb").innerHTML=(p.fez?linkar(esc(p.fez)):"")+(p.erro?`<div class="er">\n⚠ ${linkar(esc(p.erro))}</div>`:"");
+  $("nmc").onclick=()=>{navigator.clipboard.writeText((p.fez||"")+(p.erro?"\n"+p.erro:""));$("nmc").textContent="Copiado!";setTimeout(()=>$("nmc").textContent="Copiar",1500)};
+  $("nmodal").hidden=false}
+$("nmx").onclick=()=>$("nmodal").hidden=true;$("nmodal").onclick=e=>{if(e.target.id==="nmodal")$("nmodal").hidden=true};
+addEventListener("keydown",e=>{if(e.key==="Escape")$("nmodal").hidden=true});
 function notif(){const box=$("notif");box.hidden=!ses;if(!ses)return;
   const l=ponto.filter(p=>p.fez||p.erro).slice(0,60),novos=l.filter(p=>p.id>nVisto).length,f=box.classList.contains("fechado");
   $("ntit").innerHTML="Notificações"+(novos?`<b>${novos}</b>`:"")+`<span class="seta" id="nseta">${f?"▼":"▲"}</span>`;
   const dt=d=>new Date(d).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
   $("nlista").innerHTML=l.length?l.map(p=>{const pf=PERFIL[p.agente]||[p.agente,0x8DAFC8];
-    return `<article class="nt${p.id>nVisto?" novo":""}" style="--c:${hexcss(pf[1])}"><header><strong>${esc(pf[0])}</strong><span>${dt(p.criado_em)} · ${p.tokens?"≈ "+(p.tokens>=1000?(p.tokens/1000).toFixed(1).replace(".0","").replace(".",",")+"k":p.tokens)+" tokens":"tokens não informados"}</span></header>`+
-      (p.fez?`<p>${linkar(esc(p.fez))}</p>`:"")+(p.erro?`<p class="er">⚠ ${esc(p.erro)}</p>`:"")+`</article>`}).join(""):'<p class="nota">Nenhuma notificação nos últimos 8 dias.</p>';
+    return `<article class="nt${p.id>nVisto?" novo":""}" data-id="${p.id}" style="--c:${hexcss(pf[1])}"><header><strong>${esc(pf[0])}</strong><span>${dt(p.criado_em)} · ${tk(p.tokens)}</span></header>`+
+      (p.fez?`<p class="prev">${esc(p.fez)}</p>`:"")+(p.erro?`<p class="er prev">⚠ ${esc(p.erro)}</p>`:"")+`<div class="mais">Abrir mensagem inteira ›</div></article>`}).join(""):'<p class="nota">Nenhuma notificação nos últimos 8 dias.</p>';
+  $("nlista").querySelectorAll(".nt").forEach(a=>a.onclick=()=>abrirNota(+a.dataset.id));
   if(!f&&document.visibilityState==="visible")setTimeout(marcarVisto,4000)}
 const somaDesde=ms=>ponto.reduce((s,p)=>s+(new Date(p.criado_em).getTime()>=ms?(p.tokens||0):0),0);
 function janelas(){const agora=Date.now(),o={};
