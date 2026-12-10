@@ -76,6 +76,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-o
   <button class="btn led" id="cal" hidden>Calibrar</button>
   <button class="btn led" id="bchat">Chat</button>
   <button class="btn" id="bsite">Site</button>
+  <button class="btn" id="benc">Encerrados</button>
   <button class="btn" id="conta">Entrar</button>
   <div id="aviso"></div>
 </div>
@@ -180,9 +181,18 @@ $("painel").addEventListener("click",async e=>{const b=e.target.closest("button"
 
 /* ================= chat com o Gerente e painel do site ================= */
 let gav="";const dm=d=>new Date(d).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
-function abrirGav(q){gav=q;$("gav").style.display="flex";$("gtit").textContent=q==="chat"?"Chat com o Gerente":"Site zalyvi.com";$("fchat").hidden=!(q==="chat"&&ses);
-  if(!ses){$("gcorpo").innerHTML=`<p>Só o dono vê ${q==="chat"?"o chat":"os números do site"}.</p><div class="bts"><button class="ent" data-login="1">Entrar</button></div>`;return}
-  $("gcorpo").innerHTML="<p>Carregando…</p>";q==="chat"?verChat():verSite()}
+function abrirGav(q){gav=q;$("gav").style.display="flex";$("gtit").textContent=q==="chat"?"Chat com o Gerente":q==="enc"?"Ofertas encerradas":"Site zalyvi.com";$("fchat").hidden=!(q==="chat"&&ses);
+  if(!ses){$("gcorpo").innerHTML=`<p>Só o dono vê ${q==="chat"?"o chat":q==="enc"?"os encerrados":"os números do site"}.</p><div class="bts"><button class="ent" data-login="1">Entrar</button></div>`;return}
+  $("gcorpo").innerHTML="<p>Carregando…</p>";q==="chat"?verChat():q==="enc"?verEnc():verSite()}
+$("benc").onclick=()=>gav==="enc"?fecharGav():abrirGav("enc");
+const WIX_CLIENT="58d1dcfd-bc55-4409-bc99-3ee5d549a7c9";let wixTok=null;
+async function wix(path,body){if(!wixTok||wixTok.exp<Date.now()){const r=await fetch("https://www.wixapis.com/oauth2/token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clientId:WIX_CLIENT,grantType:"anonymous"})});
+    if(!r.ok)throw new Error("Wix "+r.status);const j=await r.json();wixTok={t:j.access_token,exp:Date.now()+j.expires_in*1000-60000}}
+  const r=await fetch("https://www.wixapis.com"+path,{method:"POST",headers:{Authorization:wixTok.t,"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok)throw new Error("Wix "+r.status);return r.json()}
+async function verEnc(){try{const r=await wix("/wix-data/v2/items/query",{dataCollectionId:"Ofertas",query:{sort:[{fieldName:"_updatedDate",order:"DESC"}],paging:{limit:100}}});if(gav!=="enc")return;
+    const tg=o=>(Array.isArray(o.tags)?o.tags.join(" "):String(o.tags||"")).toLowerCase(),enc=(r.dataItems||[]).map(d=>d.data||{}).filter(o=>tg(o).includes("encerrada"));
+    $("gcorpo").innerHTML=`<p class="nota" style="margin:0 0 8px">Ofertas que os agentes tiraram do ar (tag "encerrada"). Para desfazer, tire a tag no CMS do Wix.</p>`+(enc.length?enc.map(o=>`<div class="item"><b>${esc(o.title)}</b><p>${esc(o.loja||"")} · ${o.preco!=null?"R$ "+esc(o.preco):""} · mudou em ${dm(o._updatedDate)}</p>${o.slug?`<a href="https://www.zalyvi.com/oferta/${encodeURIComponent(o.slug)}" target="_blank" rel="noopener" style="color:var(--led)">Ver no site ↗</a>`:""}</div>`).join(""):"<p>Nenhuma oferta encerrada. 👍</p>")}
+  catch(e){$("gcorpo").innerHTML=`<p>Não consegui ler as ofertas do Wix (${esc(e.message)}).</p>`}}
 const fecharGav=()=>{gav="";$("gav").style.display="none"};
 $("gfecha").onclick=fecharGav;$("bchat").onclick=()=>gav==="chat"?fecharGav():abrirGav("chat");$("bsite").onclick=()=>gav==="site"?fecharGav():abrirGav("site");
 $("gcorpo").addEventListener("click",e=>{if(e.target.closest("[data-login]"))$("mlogin").style.display="grid"});
