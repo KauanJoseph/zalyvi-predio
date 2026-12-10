@@ -147,6 +147,9 @@ const somaDesde=ms=>ponto.reduce((s,p)=>s+(new Date(p.criado_em).getTime()>=ms?(
 function janelas(){const agora=Date.now(),o={};
   if(cfg.reset_5h){let r=cfg.reset_5h;while(r<agora)r+=5*36e5;o.r5=r;o.i5=r-5*36e5;if(cfg.tok_pct_5h)o.p5=somaDesde(o.i5)/cfg.tok_pct_5h}
   if(cfg.reset_sem){let r=cfg.reset_sem;while(r<agora)r+=7*864e5;o.rs=r;o.is=r-7*864e5;if(cfg.tok_pct_sem)o.ps=somaDesde(o.is)/cfg.tok_pct_sem;o.meta=(cfg.meta_sem||90)*(agora-o.is)/(7*864e5)}
+  /* sem tokens registrados ainda: usa o % digitado na calibração (vale até a janela renovar) */
+  if(o.p5==null&&cfg.p5_man!=null&&cfg.cal_em&&o.i5&&cfg.cal_em>=o.i5)o.p5=cfg.p5_man;
+  if(o.ps==null&&cfg.ps_man!=null&&cfg.cal_em&&o.is&&cfg.cal_em>=o.is){o.ps=cfg.ps_man;if(o.meta==null)o.meta=(cfg.meta_sem||90)*(agora-o.is)/(7*864e5)}
   return o}
 const hm=ms=>new Date(ms).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 function uso(){const j=janelas(),c5=$("c5"),cs=$("cs");
@@ -164,10 +167,10 @@ $("flogin").addEventListener("submit",async e=>{e.preventDefault();$("mlg").text
 $("fcal").addEventListener("submit",async e=>{e.preventDefault();$("mcl").textContent="";
   const agora=Date.now(),[hh,mm]=$("r5").value.split(":").map(Number),d=new Date();d.setHours(hh,mm,0,0);let r5=d.getTime();if(r5<agora)r5+=864e5;
   const rs=new Date($("rs").value).getTime(),p5=+$("p5").value,ps=+$("ps").value;if(!(rs>agora)){$("mcl").textContent="A renovação da semana precisa ser no futuro.";return}
-  const t5=somaDesde(r5-5*36e5),ts=somaDesde(rs-7*864e5),linhas=[{chave:"reset_5h",valor:r5},{chave:"reset_sem",valor:rs}];
+  const t5=somaDesde(r5-5*36e5),ts=somaDesde(rs-7*864e5),linhas=[{chave:"reset_5h",valor:r5},{chave:"reset_sem",valor:rs},{chave:"p5_man",valor:p5},{chave:"ps_man",valor:ps},{chave:"cal_em",valor:agora}];
   if(p5>0&&t5>0)linhas.push({chave:"tok_pct_5h",valor:Math.round(t5/p5)});if(ps>0&&ts>0)linhas.push({chave:"tok_pct_sem",valor:Math.round(ts/ps)});
   try{await api("config?on_conflict=chave",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(linhas)});$("mcal").style.display="none";await carregar();
-    if(linhas.length<4)$("st").textContent="Calibração salva em parte: ainda não há tokens registrados nessa janela."}catch(x){$("mcl").textContent="Não salvou ("+x.message+"). Rode o predio2.sql no Supabase."}});
+    if(linhas.length<7)$("st").textContent="Calibração salva em parte: ainda não há tokens registrados nessa janela."}catch(x){$("mcl").textContent="Não salvou ("+x.message+"). Rode o predio2.sql no Supabase."}});
 function painel(){const A=ANDARES[foco],pn=$("painel"),hora=d=>new Date(d).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
   const sts=A.a.map(statusDe),ativos=sts.filter(s=>s==="trabalhando").length,hoje=ponto.filter(r=>A.a.includes(r.agente)&&hojeLocal(r.criado_em)),pend=fila.filter(f=>A.a.includes(f.agente));
   const bt=f=>ses?`<div class="bts"><button class="sim" data-id="${+f.id}" data-d="aprovado">Aprovar</button><button class="nao" data-id="${+f.id}" data-d="negado">Recusar</button></div>`:`<div class="bts"><button class="ent" data-login="1">Entre para aprovar</button></div>`;
@@ -199,7 +202,7 @@ $("gcorpo").addEventListener("click",e=>{if(e.target.closest("[data-login]"))$("
 async function verChat(){try{const m=await api("chat?order=id.desc&limit=60&select=id,criado_em,de,texto");if(gav!=="chat")return;
     const c=$("gcorpo"),fim=c.scrollHeight-c.scrollTop-c.clientHeight<40;
     c.innerHTML=`<div class="msgs">${m.reverse().map(x=>`<div class="bal ${x.de==="gerente"?"gerente":"dono"}">${esc(x.texto)}<time>${x.de==="gerente"?"Gerente":"Você"} · ${dm(x.criado_em)}</time></div>`).join("")||"<p>Nenhuma mensagem ainda.</p>"}</div>
-     <p class="nota">O Gerente lê e responde quando roda (7h e 21h). Hoje ele está pausado.</p>`;if(fim||!m.length)c.scrollTop=c.scrollHeight}
+     <p class="nota">O Gerente lê e responde quando roda (7h e 21h).</p>`;if(fim||!m.length)c.scrollTop=c.scrollHeight}
   catch(e){$("gcorpo").innerHTML=`<p>O chat ainda não existe no Supabase. Rode o <b>chat.sql</b> no SQL Editor. (${esc(e.message)})</p>`}}
 $("fchat").addEventListener("submit",async e=>{e.preventDefault();const t=$("ctxt").value.trim();if(!t)return;const b=$("fchat").querySelector("button");b.disabled=true;
   try{await api("chat",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({de:"dono",texto:t})});$("ctxt").value="";await verChat();$("gcorpo").scrollTop=1e9}
