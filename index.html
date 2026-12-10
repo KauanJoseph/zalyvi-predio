@@ -168,7 +168,7 @@ function notif(){const box=$("notif");box.hidden=!ses;if(!ses)return;
   $("ntit").innerHTML="Notificações"+(novos?`<b>${novos}</b>`:"")+`<span class="seta" id="nseta">${f?"▼":"▲"}</span>`;
   const dt=d=>new Date(d).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
   $("nlista").innerHTML=l.length?l.map(p=>{const pf=PERFIL[p.agente]||[p.agente,0x8DAFC8];
-    return `<article class="nt${p.id>nVisto?" novo":""}" style="--c:${hexcss(pf[1])}"><header><strong>${esc(pf[0])}</strong><span>${dt(p.criado_em)}${p.tokens?" · "+Math.round(p.tokens/1000)+"k tokens":""}</span></header>`+
+    return `<article class="nt${p.id>nVisto?" novo":""}" style="--c:${hexcss(pf[1])}"><header><strong>${esc(pf[0])}</strong><span>${dt(p.criado_em)} · ${p.tokens?"≈ "+(p.tokens>=1000?(p.tokens/1000).toFixed(1).replace(".0","").replace(".",",")+"k":p.tokens)+" tokens":"tokens não informados"}</span></header>`+
       (p.fez?`<p>${esc(p.fez)}</p>`:"")+(p.erro?`<p class="er">⚠ ${esc(p.erro)}</p>`:"")+`</article>`}).join(""):'<p class="nota">Nenhuma notificação nos últimos 8 dias.</p>';
   if(!f&&document.visibilityState==="visible")setTimeout(marcarVisto,4000)}
 const somaDesde=ms=>ponto.reduce((s,p)=>s+(new Date(p.criado_em).getTime()>=ms?(p.tokens||0):0),0);
