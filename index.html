@@ -61,7 +61,20 @@ input{height:42px;border-radius:8px;border:1px solid #4a4f5a;background:#15171b;
 .nota{font-size:12px;color:var(--mut);margin:8px 0 0}
 .lista{list-style:none;margin:0;padding:0;font-size:13px}.lista li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #353a44}.lista li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .barras{display:flex;align-items:flex-end;gap:4px;height:90px;margin:6px 0}.barras div{flex:1;background:var(--led);border-radius:3px 3px 0 0;position:relative;min-height:2px}.barras div i{position:absolute;bottom:-16px;left:0;right:0;text-align:center;font-size:9px;font-style:normal;color:var(--mut)}
-@media(max-width:600px){#gav,#painel{left:8px;right:8px;width:auto}}
+#notif{position:fixed;left:14px;top:120px;width:330px;max-height:calc(100% - 150px);display:flex;flex-direction:column;background:rgba(32,35,41,.92);backdrop-filter:blur(10px);border:1px solid var(--led);border-radius:14px;z-index:3}
+#notif[hidden]{display:none}
+#notif h2{margin:0;padding:12px 14px;font-size:15px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none}
+#notif h2 b{background:var(--warn);color:#201800;border-radius:999px;padding:1px 8px;font-size:12px;margin-left:6px}
+#notif h2 span.seta{font-size:12px;color:var(--mut)}
+#nlista{overflow:auto;padding:0 10px 10px}
+#notif.fechado #nlista{display:none}
+.nt{background:#2c3038;border-left:3px solid var(--c);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:13px}
+.nt.novo{box-shadow:0 0 0 1px var(--warn)}
+.nt header{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--mut);margin-bottom:4px}
+.nt header strong{color:#fff;font-size:12px}
+.nt p{margin:0;white-space:pre-wrap;word-wrap:break-word;line-height:1.4}
+.nt p.er{color:#ffb3b3}
+@media(max-width:600px){#gav,#painel{left:8px;right:8px;width:auto}#notif{left:8px;right:8px;width:auto;top:auto;bottom:34px;max-height:55%}}
 button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -83,6 +96,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-o
 <div id="st">Carregando…</div>
 <button class="btn led" id="voltar">← Voltar ao prédio</button>
 <aside id="painel" aria-live="polite"></aside>
+<aside id="notif" hidden><h2 id="ntit">Notificações<span class="seta" id="nseta">▲</span></h2><div id="nlista"></div></aside>
 <aside id="gav" aria-live="polite"><h2><span id="gtit"></span><button class="x" id="gfecha" aria-label="Fechar">×</button></h2><div id="gcorpo"></div>
   <form id="fchat" hidden><textarea id="ctxt" maxlength="2000" placeholder="Escreva para o Gerente…" required></textarea><button>Enviar</button></form></aside>
 <div class="modal" id="mlogin"><form id="flogin">
@@ -142,7 +156,21 @@ async function carregar(){
     cfg={};(await api("config?select=chave,valor")).forEach(x=>cfg[x.chave]=x.valor==null?null:+x.valor);erroDados="";
     $("st").textContent="Livro de ponto · "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+" · "+fila.length+" na fila";
   }catch(e){erroDados=e.message;$("st").textContent="Sem acesso ao livro de ponto ("+e.message+")"}
-  uso();estados();if(foco>=0)painel()}
+  uso();estados();if(foco>=0)painel();notif()}
+/* painel de notificações (lado esquerdo, só para o dono logado): o que cada agente fez, com o texto inteiro */
+let nVisto=+(localStorage.getItem("znvisto")||0);
+if(innerWidth<=600||localStorage.getItem("znfechado")==="1")$("notif").classList.add("fechado");
+$("ntit").onclick=()=>{const f=$("notif").classList.toggle("fechado");try{localStorage.setItem("znfechado",f?"1":"0")}catch(e){}
+  if(!f)marcarVisto();$("nseta").textContent=f?"▼":"▲"};
+function marcarVisto(){const m=ponto.reduce((a,p)=>Math.max(a,p.id||0),0);if(m>nVisto){nVisto=m;try{localStorage.setItem("znvisto",m)}catch(e){}}}
+function notif(){const box=$("notif");box.hidden=!ses;if(!ses)return;
+  const l=ponto.filter(p=>p.fez||p.erro).slice(0,60),novos=l.filter(p=>p.id>nVisto).length,f=box.classList.contains("fechado");
+  $("ntit").innerHTML="Notificações"+(novos?`<b>${novos}</b>`:"")+`<span class="seta" id="nseta">${f?"▼":"▲"}</span>`;
+  const dt=d=>new Date(d).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+  $("nlista").innerHTML=l.length?l.map(p=>{const pf=PERFIL[p.agente]||[p.agente,0x8DAFC8];
+    return `<article class="nt${p.id>nVisto?" novo":""}" style="--c:${hexcss(pf[1])}"><header><strong>${esc(pf[0])}</strong><span>${dt(p.criado_em)}${p.tokens?" · "+Math.round(p.tokens/1000)+"k tokens":""}</span></header>`+
+      (p.fez?`<p>${esc(p.fez)}</p>`:"")+(p.erro?`<p class="er">⚠ ${esc(p.erro)}</p>`:"")+`</article>`}).join(""):'<p class="nota">Nenhuma notificação nos últimos 8 dias.</p>';
+  if(!f&&document.visibilityState==="visible")setTimeout(marcarVisto,4000)}
 const somaDesde=ms=>ponto.reduce((s,p)=>s+(new Date(p.criado_em).getTime()>=ms?(p.tokens||0):0),0);
 function janelas(){const agora=Date.now(),o={};
   if(cfg.reset_5h){let r=cfg.reset_5h;while(r<agora)r+=5*36e5;o.r5=r;o.i5=r-5*36e5;if(cfg.tok_pct_5h)o.p5=somaDesde(o.i5)/cfg.tok_pct_5h}
@@ -156,9 +184,9 @@ function uso(){const j=janelas(),c5=$("c5"),cs=$("cs");
   c5.innerHTML=j.p5!=null?`5h <b>${Math.round(j.p5)}%</b> · renova ${hm(j.r5)}`:"5h <b>calibre</b>";
   cs.innerHTML=j.ps!=null?`Semana <b>${Math.round(j.ps)}%</b> · meta agora ${Math.round(j.meta)}%`:"Semana <b>calibre</b>";
   c5.className="chip"+(j.p5>=90?" estouro":j.p5>=75?" alto":"");cs.className="chip"+(j.ps>=90?" estouro":j.ps>j.meta*1.1?" alto":"");
-  let t="";if(j.ps>=90||j.p5>=90)t="Acima de 90%: só Ofertas, Conferente de Ofertas e Atendimento continuam.";else if(j.ps!=null&&j.meta>0&&j.ps>j.meta*1.1)t="Acima da meta: agentes em ritmo reduzido.";
+  let t="";if(j.ps>=90||j.p5>=90)t="Uso acima de 90%: cuidado, os agentes não diminuem o ritmo sozinhos.";else if(j.ps!=null&&j.meta>0&&j.ps>j.meta*1.1)t="Uso acima da meta da semana.";
   $("aviso").textContent=t;$("aviso").style.display=t?"block":"none"}
-function interfaceConta(){$("conta").textContent=ses?"Sair":"Entrar";$("cal").hidden=!ses;if(foco>=0)painel();if(gav)abrirGav(gav)}
+function interfaceConta(){$("conta").textContent=ses?"Sair":"Entrar";$("cal").hidden=!ses;if(foco>=0)painel();notif();if(gav)abrirGav(gav)}
 $("conta").onclick=()=>{if(ses)sair();else $("mlogin").style.display="grid"};
 $("cal").onclick=()=>{const j=janelas();if(j.r5)$("r5").value=hm(j.r5);$("mcal").style.display="grid"};
 document.querySelectorAll("[data-fecha]").forEach(b=>b.onclick=()=>b.closest(".modal").style.display="none");
