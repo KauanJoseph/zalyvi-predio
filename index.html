@@ -202,7 +202,7 @@ $("gcorpo").addEventListener("click",e=>{if(e.target.closest("[data-login]"))$("
 async function verChat(){try{const m=await api("chat?order=id.desc&limit=60&select=id,criado_em,de,texto");if(gav!=="chat")return;
     const c=$("gcorpo"),fim=c.scrollHeight-c.scrollTop-c.clientHeight<40;
     c.innerHTML=`<div class="msgs">${m.reverse().map(x=>`<div class="bal ${x.de==="gerente"?"gerente":"dono"}">${esc(x.texto)}<time>${x.de==="gerente"?"Gerente":"Você"} · ${dm(x.criado_em)}</time></div>`).join("")||"<p>Nenhuma mensagem ainda.</p>"}</div>
-     <p class="nota">O Gerente lê e responde quando roda (7h e 21h).</p>`;if(fim||!m.length)c.scrollTop=c.scrollHeight}
+     <p class="nota">O Gerente responde em segundos (com o PC ligado).</p>`;if(fim||!m.length)c.scrollTop=c.scrollHeight}
   catch(e){$("gcorpo").innerHTML=`<p>O chat ainda não existe no Supabase. Rode o <b>chat.sql</b> no SQL Editor. (${esc(e.message)})</p>`}}
 $("fchat").addEventListener("submit",async e=>{e.preventDefault();const t=$("ctxt").value.trim();if(!t)return;const b=$("fchat").querySelector("button");b.disabled=true;
   try{await api("chat",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({de:"dono",texto:t})});$("ctxt").value="";await verChat();$("gcorpo").scrollTop=1e9}
