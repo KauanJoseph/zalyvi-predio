@@ -48,6 +48,20 @@ h3{font-size:11px;letter-spacing:.12em;color:var(--led);margin:14px 0 6px}
 label{font-size:13px;display:grid;gap:3px}
 input{height:42px;border-radius:8px;border:1px solid #4a4f5a;background:#15171b;color:#fff;padding:0 10px;font-size:16px}
 .msg{color:var(--err);font-size:13px;min-height:1em}
+#gav{position:fixed;display:none;flex-direction:column;right:14px;top:70px;width:360px;height:calc(100% - 90px);background:rgba(32,35,41,.95);backdrop-filter:blur(10px);border:1px solid var(--led);border-radius:14px;padding:14px;z-index:4}
+#gav h2{font-size:17px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+#gav .x{background:none;border:0;color:#fff;font-size:22px;cursor:pointer;width:40px;height:40px}
+#gcorpo{flex:1;overflow:auto}
+.msgs{display:flex;flex-direction:column;gap:6px}
+.bal{max-width:85%;padding:8px 10px;border-radius:12px;font-size:14px;white-space:pre-wrap;word-wrap:break-word}
+.bal time{display:block;font-size:10px;color:var(--mut);margin-top:3px}
+.bal.dono{align-self:flex-end;background:#2c3a48;border:1px solid var(--led)}.bal.gerente{align-self:flex-start;background:#2c3038}
+#fchat{display:flex;gap:6px;margin-top:10px}#fchat textarea{flex:1;min-height:44px;max-height:120px;resize:vertical;border-radius:8px;border:1px solid #4a4f5a;background:#15171b;color:#fff;padding:8px;font:16px Manrope,sans-serif}
+#fchat[hidden]{display:none}#fchat button{width:80px;border:0;border-radius:8px;background:var(--led);color:#14202a;font:800 14px Manrope,sans-serif;cursor:pointer}
+.nota{font-size:12px;color:var(--mut);margin:8px 0 0}
+.lista{list-style:none;margin:0;padding:0;font-size:13px}.lista li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #353a44}.lista li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.barras{display:flex;align-items:flex-end;gap:4px;height:90px;margin:6px 0}.barras div{flex:1;background:var(--led);border-radius:3px 3px 0 0;position:relative;min-height:2px}.barras div i{position:absolute;bottom:-16px;left:0;right:0;text-align:center;font-size:9px;font-style:normal;color:var(--mut)}
+@media(max-width:600px){#gav,#painel{left:8px;right:8px;width:auto}}
 button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -60,12 +74,16 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-o
   <div class="chip" id="c5">5h <b>–</b></div>
   <div class="chip" id="cs">Semana <b>–</b></div>
   <button class="btn led" id="cal" hidden>Calibrar</button>
+  <button class="btn led" id="bchat">Chat</button>
+  <button class="btn" id="bsite">Site</button>
   <button class="btn" id="conta">Entrar</button>
   <div id="aviso"></div>
 </div>
 <div id="st">Carregando…</div>
 <button class="btn led" id="voltar">← Voltar ao prédio</button>
 <aside id="painel" aria-live="polite"></aside>
+<aside id="gav" aria-live="polite"><h2><span id="gtit"></span><button class="x" id="gfecha" aria-label="Fechar">×</button></h2><div id="gcorpo"></div>
+  <form id="fchat" hidden><textarea id="ctxt" maxlength="2000" placeholder="Escreva para o Gerente…" required></textarea><button>Enviar</button></form></aside>
 <div class="modal" id="mlogin"><form id="flogin">
   <h2>Entrar</h2><small>Só o dono aprova, recusa e calibra.</small>
   <input id="em" type="email" placeholder="E-mail" autocomplete="username" required>
@@ -136,7 +154,7 @@ function uso(){const j=janelas(),c5=$("c5"),cs=$("cs");
   c5.className="chip"+(j.p5>=90?" estouro":j.p5>=75?" alto":"");cs.className="chip"+(j.ps>=90?" estouro":j.ps>j.meta*1.1?" alto":"");
   let t="";if(j.ps>=90||j.p5>=90)t="Acima de 90%: só Ofertas, Conferente de Ofertas e Atendimento continuam.";else if(j.ps!=null&&j.meta>0&&j.ps>j.meta*1.1)t="Acima da meta: agentes em ritmo reduzido.";
   $("aviso").textContent=t;$("aviso").style.display=t?"block":"none"}
-function interfaceConta(){$("conta").textContent=ses?"Sair":"Entrar";$("cal").hidden=!ses;if(foco>=0)painel()}
+function interfaceConta(){$("conta").textContent=ses?"Sair":"Entrar";$("cal").hidden=!ses;if(foco>=0)painel();if(gav)abrirGav(gav)}
 $("conta").onclick=()=>{if(ses)sair();else $("mlogin").style.display="grid"};
 $("cal").onclick=()=>{const j=janelas();if(j.r5)$("r5").value=hm(j.r5);$("mcal").style.display="grid"};
 document.querySelectorAll("[data-fecha]").forEach(b=>b.onclick=()=>b.closest(".modal").style.display="none");
@@ -159,6 +177,35 @@ function painel(){const A=ANDARES[foco],pn=$("painel"),hora=d=>new Date(d).toLoc
    <h3>HOJE</h3>${hoje.length?`<ul class="hist">${hoje.slice(0,10).map(r=>`<li><time>${hora(r.criado_em)}</time>${esc(PERFIL[r.agente]?.[0]||r.agente)}: ${esc(r.fez)}${r.erro?` — <b style="color:#ff8a8a">${esc(r.erro)}</b>`:""}</li>`).join("")}</ul>`:`<p>${erroDados?"Sem acesso ao livro de ponto.":"Sem registros hoje."}</p>`}`}
 $("painel").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.login)return $("mlogin").style.display="grid";
   if(b.dataset.id&&ses){b.disabled=true;b.textContent="Salvando…";try{await api("fila_aprovacao?id=eq."+b.dataset.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({decisao:b.dataset.d,decidido_em:new Date().toISOString()})});await carregar()}catch(x){b.disabled=false;b.textContent="Tentar de novo"}}});
+
+/* ================= chat com o Gerente e painel do site ================= */
+let gav="";const dm=d=>new Date(d).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+function abrirGav(q){gav=q;$("gav").style.display="flex";$("gtit").textContent=q==="chat"?"Chat com o Gerente":"Site zalyvi.com";$("fchat").hidden=!(q==="chat"&&ses);
+  if(!ses){$("gcorpo").innerHTML=`<p>Só o dono vê ${q==="chat"?"o chat":"os números do site"}.</p><div class="bts"><button class="ent" data-login="1">Entrar</button></div>`;return}
+  $("gcorpo").innerHTML="<p>Carregando…</p>";q==="chat"?verChat():verSite()}
+const fecharGav=()=>{gav="";$("gav").style.display="none"};
+$("gfecha").onclick=fecharGav;$("bchat").onclick=()=>gav==="chat"?fecharGav():abrirGav("chat");$("bsite").onclick=()=>gav==="site"?fecharGav():abrirGav("site");
+$("gcorpo").addEventListener("click",e=>{if(e.target.closest("[data-login]"))$("mlogin").style.display="grid"});
+async function verChat(){try{const m=await api("chat?order=id.desc&limit=60&select=id,criado_em,de,texto");if(gav!=="chat")return;
+    const c=$("gcorpo"),fim=c.scrollHeight-c.scrollTop-c.clientHeight<40;
+    c.innerHTML=`<div class="msgs">${m.reverse().map(x=>`<div class="bal ${x.de==="gerente"?"gerente":"dono"}">${esc(x.texto)}<time>${x.de==="gerente"?"Gerente":"Você"} · ${dm(x.criado_em)}</time></div>`).join("")||"<p>Nenhuma mensagem ainda.</p>"}</div>
+     <p class="nota">O Gerente lê e responde quando roda (7h e 21h). Hoje ele está pausado.</p>`;if(fim||!m.length)c.scrollTop=c.scrollHeight}
+  catch(e){$("gcorpo").innerHTML=`<p>O chat ainda não existe no Supabase. Rode o <b>chat.sql</b> no SQL Editor. (${esc(e.message)})</p>`}}
+$("fchat").addEventListener("submit",async e=>{e.preventDefault();const t=$("ctxt").value.trim();if(!t)return;const b=$("fchat").querySelector("button");b.disabled=true;
+  try{await api("chat",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({de:"dono",texto:t})});$("ctxt").value="";await verChat();$("gcorpo").scrollTop=1e9}
+  catch(x){alert("Não enviou ("+x.message+"). Rode o chat.sql no Supabase.")}b.disabled=false});
+$("ctxt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("fchat").requestSubmit()}});
+async function verSite(){try{const desde=new Date(Date.now()-7*864e5);desde.setHours(0,0,0,0);
+    const[v,c]=await Promise.all([api(`visitas?criado_em=gte.${desde.toISOString()}&select=criado_em,pagina,origem,dispositivo&limit=20000`),api(`cliques?criado_em=gte.${desde.toISOString()}&select=criado_em,slug,loja&limit=20000`)]);if(gav!=="site")return;
+    const hoje=a=>a.filter(x=>hojeLocal(x.criado_em)).length,top=(a,k,n=5)=>Object.entries(a.reduce((o,x)=>{const c=x[k]||"(direto)";o[c]=(o[c]||0)+1;return o},{})).sort((a,b)=>b[1]-a[1]).slice(0,n);
+    const dias=[...Array(7)].map((_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-6+i);return d}),pd=dias.map(d=>v.filter(x=>new Date(x.criado_em).toDateString()===d.toDateString()).length),mx=Math.max(1,...pd);
+    const cel=v.filter(x=>x.dispositivo==="celular").length,li=a=>a.length?`<ul class="lista">${a.map(([k,n])=>`<li><span>${esc(k)}</span><b>${n}</b></li>`).join("")}</ul>`:"<p>Nada ainda.</p>";
+    $("gcorpo").innerHTML=`<div class="stats"><div><b>${hoje(v)}</b>visitas hoje</div><div><b>${v.length}</b>visitas 7 dias</div><div><b>${hoje(c)}</b>cliques hoje</div></div>
+     <div class="stats"><div><b>${c.length}</b>cliques 7 dias</div><div><b>${v.length?Math.round(c.length/v.length*100):0}%</b>clicaram</div><div><b>${v.length?Math.round(cel/v.length*100):0}%</b>celular</div></div>
+     <h3>VISITAS POR DIA</h3><div class="barras">${pd.map((n,i)=>`<div style="height:${n/mx*100}%" title="${n}"><i>${dias[i].getDate()}</i></div>`).join("")}</div>
+     <h3>PÁGINAS MAIS VISTAS</h3>${li(top(v,"pagina"))}<h3>DE ONDE VIERAM</h3>${li(top(v,"origem"))}<h3>CLIQUES POR LOJA</h3>${li(top(c,"loja"))}<h3>OFERTAS MAIS CLICADAS</h3>${li(top(c,"slug"))}`}
+  catch(e){$("gcorpo").innerHTML=`<p>Não consegui ler as visitas (${esc(e.message)}).</p>`}}
+setInterval(()=>{if(!document.hidden&&gav==="chat"&&ses)verChat()},15000);
 
 /* ================= motor 3D ================= */
 const cv=$("cv"),R=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:"high-performance"});
