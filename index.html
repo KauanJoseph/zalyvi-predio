@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Prédio Zalyvi</title>
+<meta name="theme-color" content="#0d1b2a">
+<style>
+/* VOICE: painel noturno de portaria, calmo e direto
+   IDEA: a maquete iluminada de um prédio comercial vista à noite
+   PICTURE: torre de vidro de 7 andares com bonecos, girável com o dedo
+   COLOUR: azul-noite #0d1b2a, vidro ciano, alertas vermelho/amarelo
+   TYPE: Manrope; LAYOUT: prédio em tela cheia, painel de tokens no topo, gaveta embaixo */
+:root{--bg:#0d1b2a;--ink:#eef3f8;--mut:#9fb3c8;--card:rgba(13,27,42,.86);--ok:#4ade80;--warn:#facc15;--err:#f87171}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Manrope,system-ui,sans-serif;overflow:hidden}
+#cv{position:fixed;inset:0;touch-action:none}
+.top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;pointer-events:none}
+.top>*{pointer-events:auto}
+h1{font-size:20px;margin:0 auto 0 0;line-height:1.1}h1 small{display:block;font-size:13px;color:var(--mut);font-weight:400}
+.tk{background:var(--card);border:1px solid #23394f;border-radius:12px;padding:8px 12px;min-width:150px;font-size:13px}
+.tk b{font-size:17px}.bar{height:6px;background:#23394f;border-radius:3px;margin-top:4px;overflow:hidden}.bar i{display:block;width:0;height:100%;background:var(--ok)}
+.tk.alto{border-color:var(--warn)}.tk.alto .bar i{background:var(--warn)}.tk.estouro .bar i{background:var(--err)}
+#alerta{display:none;width:100%;background:var(--warn);color:#1a1300;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:72vh;overflow:auto;background:#10243a;border-radius:18px 18px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);transform:translateY(105%);transition:transform .25s;box-shadow:0 -10px 30px #0008}
+.sheet.on{transform:none}
+.sheet h2{margin:0 0 8px;font-size:22px;display:flex;justify-content:space-between;align-items:center}
+.x{background:none;border:0;color:var(--ink);font-size:26px;width:44px;height:44px;cursor:pointer}
+.ag{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.ag span{border-radius:20px;padding:4px 10px;font-size:13px;background:#23394f}
+.item{background:#0d1b2a;border-radius:12px;padding:10px 12px;margin:8px 0}
+.item p{margin:2px 0 8px}.btns{display:flex;gap:8px}
+.btns button{flex:1;height:44px;border:0;border-radius:10px;font:700 16px Manrope,sans-serif;cursor:pointer}
+.sim{background:var(--ok);color:#06210f}.nao{background:#33475c;color:var(--ink)}
+.hist{list-style:none;padding:0;margin:0;font-size:14px}.hist li{padding:6px 0;border-bottom:1px solid #1d3349;display:grid;grid-template-columns:3.2em 1fr;gap:8px}
+.hist time{color:var(--mut);white-space:nowrap}.e{color:var(--err)}.w{color:var(--warn)}
+h3{font-size:15px;margin:14px 0 4px;color:var(--mut)}
+#login{position:fixed;inset:0;display:none;place-items:center;background:var(--bg);padding:20px}
+#login form{width:min(340px,100%);display:grid;gap:10px}
+input{height:46px;border-radius:10px;border:1px solid #33475c;background:#10243a;color:var(--ink);padding:0 12px;font-size:16px}
+#login button{height:46px;border:0;border-radius:10px;background:#38bdf8;color:#03202e;font:700 16px Manrope,sans-serif}
+#msg{color:var(--err);font-size:14px;min-height:1em}
+#st{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 8px);left:14px;font-size:13px;color:var(--mut)}
+button:focus-visible,input:focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="top">
+  <h1>Empresa Zalyvi<small>Toque num andar para ver o dia</small></h1>
+  <div class="tk" id="tkd">Hoje <b id="vd">–</b><div class="bar"><i id="bd"></i></div></div>
+  <div class="tk" id="tks">Semana <b id="vs">–</b><div class="bar"><i id="bs"></i></div></div>
+  <div id="alerta"></div>
+</div>
+<div id="st">Carregando…</div>
+<section class="sheet" id="sheet" aria-live="polite"></section>
+<div id="login"><form id="lf">
+  <h1>Prédio Zalyvi<small>Entre com o usuário criado no Supabase</small></h1>
+  <input id="em" type="email" placeholder="E-mail" autocomplete="username" required>
+  <input id="pw" type="password" placeholder="Senha" autocomplete="current-password" required>
+  <button>Entrar</button><div id="msg"></div>
+</form></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const URL_SB="https://gzekljaqnpfqwnbfquoz.supabase.co", KEY="sb_publishable_JM2ZF1C3BWgoeOqxyMUeWw_4Gn4v57k";
+const ANDARES=[
+ {n:"Ofertas",a:["ofertas-func","ofertas-conf"]},{n:"Redes Sociais",a:["social"]},{n:"Tráfego",a:["trafego"]},
+ {n:"Revisão do Site",a:["revisao-site"]},{n:"Atendimento",a:["atend-func","atend-conf"]},{n:"Pesquisa",a:["pesquisa"]},{n:"Gerente",a:["gerente"]}];
+const NOME={"ofertas-func":"Funcionário","ofertas-conf":"Conferente","atend-func":"Funcionário","atend-conf":"Conferente"};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+let ses=null; try{ses=JSON.parse(localStorage.getItem("zses"))}catch(e){}
+let ponto=[],fila=[],cfg={esperado_dia:200000,esperado_semana:1000000},aberto=-1;
+
+async function auth(body,tipo){
+  const r=await fetch(URL_SB+"/auth/v1/token?grant_type="+tipo,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!r.ok) throw new Error("login");
+  const j=await r.json(); ses={t:j.access_token,r:j.refresh_token,exp:Date.now()+j.expires_in*1000-60000};
+  try{localStorage.setItem("zses",JSON.stringify(ses))}catch(e){}
+}
+async function api(path,opt={}){
+  if(!ses) throw new Error("sem sessão");
+  if(Date.now()>ses.exp) await auth({refresh_token:ses.r},"refresh_token");
+  const r=await fetch(URL_SB+"/rest/v1/"+path,{...opt,headers:{apikey:KEY,Authorization:"Bearer "+ses.t,"Content-Type":"application/json",...(opt.headers||{})}});
+  if(r.status===401){ses=null;mostrarLogin();throw new Error("401")}
+  if(!r.ok) throw new Error(r.status);
+  return r.status===204?null:r.json();
+}
+function mostrarLogin(){$("login").style.display="grid"}
+$("lf").addEventListener("submit",async ev=>{ev.preventDefault();$("msg").textContent="";
+  try{await auth({email:$("em").value,password:$("pw").value},"password");$("login").style.display="none";carregar()}
+  catch(e){$("msg").textContent="E-mail ou senha incorretos."}});
+
+const hojeLocal=d=>{const x=new Date(d),n=new Date();return x.getFullYear()===n.getFullYear()&&x.getMonth()===n.getMonth()&&x.getDate()===n.getDate()};
+function inicioSemana(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d}
+function statusDe(ag){const r=ponto.find(p=>p.agente===ag);return r?r.status:"parado"}
+const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+" mi":n>=1e3?Math.round(n/1e3)+" mil":String(n);
+
+async function carregar(){
+  try{
+    const desde=new Date(Math.min(inicioSemana(),Date.now()-864e5)).toISOString();
+    [ponto,fila]=await Promise.all([
+      api(`ponto?criado_em=gte.${desde}&order=id.desc&limit=3000&select=id,criado_em,agente,status,fez,erro,tokens`),
+      api("fila_aprovacao?decisao=eq.pendente&order=id.asc&select=id,criado_em,agente,tipo,pedido")]);
+    const c=await api("config?select=chave,valor"); c.forEach(x=>cfg[x.chave]=+x.valor);
+    $("st").textContent="Atualizado "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+" · "+fila.length+" na fila";
+    tokens(); atualizar3D(); if(aberto>=0) abrir(aberto);
+  }catch(e){ if(e.message!=="401") $("st").textContent="Sem conexão com o livro de ponto ("+e.message+")"; }
+}
+function tokens(){
+  const ini=inicioSemana();
+  const d=ponto.filter(p=>hojeLocal(p.criado_em)).reduce((s,p)=>s+(p.tokens||0),0);
+  const w=ponto.filter(p=>new Date(p.criado_em)>=ini).reduce((s,p)=>s+(p.tokens||0),0);
+  const pd=d/cfg.esperado_dia,pw=w/cfg.esperado_semana;
+  [[pd,d,"d"],[pw,w,"s"]].forEach(([p,v,k])=>{$("v"+k).textContent=fmt(v)+" ("+Math.round(p*100)+"%)";$("b"+k).style.width=Math.min(100,p*100)+"%";
+    $("tk"+k).className="tk"+(p>1?" alto estouro":p>.8?" alto":"")});
+  const al=[];if(pd>.8)al.push("hoje "+Math.round(pd*100)+"%");if(pw>.8)al.push("semana "+Math.round(pw*100)+"%");
+  $("alerta").style.display=al.length?"block":"none";$("alerta").textContent="Atenção: gasto de tokens acima de 80% do esperado ("+al.join(", ")+").";
+}
+
+/* ---------- 3D ---------- */
+const cv=$("cv"),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
+const S=new THREE.Scene();S.background=new THREE.Color(0x0d1b2a);S.fog=new THREE.Fog(0x0d1b2a,40,90);
+const C=new THREE.PerspectiveCamera(45,1,.1,200);
+S.add(new THREE.HemisphereLight(0x9fd8ff,0x0d1b2a,.8));const sol=new THREE.DirectionalLight(0xffffff,.7);sol.position.set(10,30,15);S.add(sol);
+const chao=new THREE.Mesh(new THREE.CircleGeometry(30,48),new THREE.MeshStandardMaterial({color:0x13263a}));chao.rotation.x=-Math.PI/2;S.add(chao);
+const H=2.6,W=9,D=6,predio=new THREE.Group();S.add(predio);
+function etiqueta(txt,cor,fundo,w=256){const c=document.createElement("canvas");c.width=w;c.height=64;const g=c.getContext("2d");
+  if(fundo){g.fillStyle=fundo;g.beginPath();g.roundRect?g.roundRect(4,4,w-8,56,26):g.rect(4,4,w-8,56);g.fill()}
+  g.fillStyle=cor;g.font="700 30px Manrope,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText(txt,w/2,33);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));s.scale.set(w/64,1,1);return s}
+const COR={trabalhando:0x4ade80,parado:0x8395a7,erro:0xf87171,"aguardando aprovação":0xfacc15};
+const andares=ANDARES.map((a,i)=>{
+  const g=new THREE.Group();g.position.y=i*H;predio.add(g);
+  const laje=new THREE.Mesh(new THREE.BoxGeometry(W,.25,D),new THREE.MeshStandardMaterial({color:0x2b4560}));laje.position.y=.12;g.add(laje);
+  const vidro=new THREE.Mesh(new THREE.BoxGeometry(W,H-.25,D),new THREE.MeshStandardMaterial({color:0x7dd3fc,transparent:true,opacity:.14,emissive:0x000000}));
+  vidro.position.y=H/2+.12;vidro.userData.andar=i;g.add(vidro);
+  const mesa=new THREE.Mesh(new THREE.BoxGeometry(2.4,.8,1),new THREE.MeshStandardMaterial({color:0x6b4f3a}));mesa.position.set(0,.65,-1);g.add(mesa);
+  const rot=etiqueta(a.n,"#eef3f8",null,320);rot.position.set(W/2+3,H/2,0);g.add(rot);
+  const bonecos=a.a.map((ag,k)=>{const b=new THREE.Group(),n=a.a.length;b.position.set(n>1?(k?1.6:-1.6):0,.25,.4);
+    const mat=new THREE.MeshStandardMaterial({color:COR.parado});
+    const corpo=new THREE.Mesh(new THREE.CylinderGeometry(.32,.4,1.1,12),mat);corpo.position.y=.55;b.add(corpo);
+    const cab=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12),new THREE.MeshStandardMaterial({color:0xf1c9a5}));cab.position.y=1.4;b.add(cab);
+    const bal=etiqueta("Aprovar?","#1a1300","#facc15",192);bal.position.y=2.25;bal.visible=false;b.add(bal);
+    g.add(b);return{ag,b,mat,cab,bal}});
+  return{g,vidro,bonecos}});
+const topo=etiqueta("ZALYVI","#38bdf8",null,256);topo.position.y=ANDARES.length*H+.8;predio.add(topo);
+function atualizar3D(){andares.forEach((A,i)=>{let erro=false;
+  A.bonecos.forEach(o=>{const s=statusDe(o.ag);o.st=s;o.mat.color.setHex(COR[s]??COR.parado);
+    o.bal.visible=s==="aguardando aprovação"||fila.some(f=>f.agente===o.ag);if(s==="erro")erro=true});
+  A.vidro.material.color.setHex(erro?0xf87171:0x7dd3fc);A.vidro.material.opacity=erro?.38:.14;A.vidro.material.emissive.setHex(erro?0x5a0000:0)})}
+
+let ang=.6,dist=34,alvo=ANDARES.length*H/2,arr=null,moveu=0,pin=null;const ptrs=new Map();
+function cam(){C.position.set(Math.sin(ang)*dist,alvo+6,Math.cos(ang)*dist);C.lookAt(0,alvo,0)}
+cv.addEventListener("pointerdown",e=>{ptrs.set(e.pointerId,e);arr={x:e.clientX,y:e.clientY};moveu=0});
+cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;const p=ptrs.get(e.pointerId);ptrs.set(e.pointerId,e);
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pin)dist=Math.max(14,Math.min(60,dist*pin/d));pin=d;moveu=99;return}
+  ang-=(e.clientX-p.clientX)*.008;alvo=Math.max(1,Math.min(ANDARES.length*H,alvo+(e.clientY-p.clientY)*.03));moveu+=Math.abs(e.clientX-p.clientX)+Math.abs(e.clientY-p.clientY)});
+const solta=e=>{ptrs.delete(e.pointerId);pin=null;if(ptrs.size===0&&moveu<8&&arr)tocar(e)};
+cv.addEventListener("pointerup",solta);cv.addEventListener("pointercancel",e=>{ptrs.delete(e.pointerId);pin=null});
+cv.addEventListener("wheel",e=>{dist=Math.max(14,Math.min(60,dist+e.deltaY*.02))},{passive:true});
+const ray=new THREE.Raycaster();
+function tocar(e){const v=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v,C);
+  const hit=ray.intersectObjects(andares.map(a=>a.vidro))[0];if(hit)abrir(hit.object.userData.andar)}
+
+function abrir(i){aberto=i;const A=ANDARES[i],sh=$("sheet");
+  const hist=ponto.filter(p=>A.a.includes(p.agente)&&hojeLocal(p.criado_em));
+  const pend=fila.filter(f=>A.a.includes(f.agente));
+  const hora=d=>new Date(d).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  sh.innerHTML=`<h2>${esc(A.n)}<button class="x" aria-label="Fechar">×</button></h2>
+   <div class="ag">${A.a.map(ag=>`<span>${esc(NOME[ag]||ag)}: ${esc(statusDe(ag))}</span>`).join("")}</div>
+   <h3>Para aprovar (${pend.length})</h3>${pend.length?pend.map(f=>`<div class="item"><b>${esc(f.tipo)}</b> · ${esc(NOME[f.agente]||f.agente)} · ${hora(f.criado_em)}
+     <p>${esc(f.pedido)}</p><div class="btns"><button class="sim" data-id="${+f.id}" data-d="aprovado">Aprovar</button><button class="nao" data-id="${+f.id}" data-d="negado">Recusar</button></div></div>`).join(""):"<p>Nada pendente.</p>"}
+   <h3>Histórico de hoje</h3>${hist.length?`<ul class="hist">${hist.map(p=>`<li><time>${hora(p.criado_em)}</time><div class="${p.status==="erro"?"e":p.status.startsWith("aguard")?"w":""}">${esc(NOME[p.agente]||p.agente)} · ${esc(p.status)} — ${esc(p.fez)}${p.erro?` <br>Erro: ${esc(p.erro)}`:""}${p.tokens?` · ${fmt(p.tokens)} tokens`:""}</div></li>`).join("")}</ul>`:"<p>Sem registros hoje.</p>"}`;
+  sh.classList.add("on")}
+$("sheet").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.classList.contains("x")){aberto=-1;$("sheet").classList.remove("on");return}
+  if(b.dataset.id){b.disabled=true;b.textContent="Salvando…";
+    try{await api("fila_aprovacao?id=eq."+b.dataset.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({decisao:b.dataset.d,decidido_em:new Date().toISOString()})});await carregar()}
+    catch(err){b.disabled=false;b.textContent="Tentar de novo"}}});
+
+function tam(){R.setSize(innerWidth,innerHeight,false);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();if(innerWidth<600)dist=Math.max(dist,40)}
+addEventListener("resize",tam);tam();
+const calmo=matchMedia("(prefers-reduced-motion: reduce)").matches;
+R.setAnimationLoop(t=>{cam();if(!calmo)andares.forEach(A=>A.bonecos.forEach((o,k)=>{if(o.st==="trabalhando"){o.cab.position.y=1.4+Math.abs(Math.sin(t/180+k))*.08;o.b.rotation.y=Math.sin(t/600+k)*.3}
+  else{o.cab.position.y=1.4;o.b.rotation.y=0}if(o.bal.visible)o.bal.position.y=2.25+Math.sin(t/300)*.08}));R.render(S,C)});
+if(ses)carregar();else mostrarLogin();
+setInterval(()=>{if(ses&&!document.hidden)carregar()},30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ses)carregar()});
+}
+</script>
+</body>
+</html>
