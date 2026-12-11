@@ -29,6 +29,7 @@ html,body{margin:0;height:100%;background:#0b0f18;color:#fff;font:15px/1.4 Manro
 #carga{position:fixed;inset:0;display:grid;place-items:center;background:#0b0f18;z-index:4;font-weight:800;letter-spacing:.1em;transition:opacity .6s}
 #painel{position:fixed;display:none;right:14px;top:70px;width:340px;max-height:calc(100% - 90px);overflow:auto;background:rgba(32,35,41,.92);backdrop-filter:blur(10px);border:1px solid var(--led);border-radius:14px;padding:14px;z-index:3}
 #painel h2{font-size:17px;margin:0 0 10px}
+#painel.fechado .pc{display:none}#painel.fechado h2{margin:0}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}.stats div{background:#2c3038;border-radius:8px;padding:8px;text-align:center;font-size:11px;color:var(--mut)}.stats b{display:block;font-size:20px;color:#fff}
 .ag{display:flex;justify-content:space-between;gap:6px;font-size:13px;padding:6px 0;border-bottom:1px solid #353a44}.tag{font-size:10px;font-weight:800;padding:3px 7px;border-radius:5px;white-space:nowrap;letter-spacing:.04em}
 .T{background:#1f5135;color:#9ff0bf}.P{background:#3a3e48;color:#d5d6d8}.E{background:#5b1f1f;color:#ffb3b3}.A{background:#5a4a10;color:#ffe28a}
@@ -227,12 +228,13 @@ $("fcal").addEventListener("submit",async e=>{e.preventDefault();$("mcl").textCo
 function painel(){const A=ANDARES[foco],pn=$("painel"),hora=d=>new Date(d).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
   const sts=A.a.map(statusDe),ativos=sts.filter(s=>s==="trabalhando").length,hoje=ponto.filter(r=>A.a.includes(r.agente)&&hojeLocal(r.criado_em)),pend=fila.filter(f=>A.a.includes(f.agente));
   const bt=f=>ses?`<div class="bts"><button class="sim" data-id="${+f.id}" data-d="aprovado">Aprovar</button><button class="nao" data-id="${+f.id}" data-d="negado">Recusar</button></div>`:`<div class="bts"><button class="ent" data-login="1">Entre para aprovar</button></div>`;
-  pn.innerHTML=`<h2>${foco+1}º andar · ${esc(A.n)}</h2>
+  const pf=pn.classList.contains("fechado");
+  pn.innerHTML=`<h2 id="ptit" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center">${foco+1}º andar · ${esc(A.n)}${pend.length?` <b style="background:var(--warn);color:#201800;border-radius:999px;padding:1px 8px;font-size:12px">${pend.length}</b>`:""}<span style="font-size:12px;color:var(--mut);margin-left:auto">${pf?"▼":"▲"}</span></h2><div class="pc">
    <div class="stats"><div><b>${ativos}/${A.a.length}</b>ativos</div><div><b>${hoje.length}</b>tarefas hoje</div><div><b>${pend.length}</b>na fila</div></div>
    ${A.a.map((ag,k)=>{const[r,c]=ST[sts[k]];return`<div class="ag"><span>${esc(PERFIL[ag][0])}</span><span class="tag ${c}">${r}</span></div>`}).join("")}
    <h3>FILA</h3>${pend.length?pend.map(f=>`<div class="item"><b>${esc(f.tipo)}</b> · ${esc(PERFIL[f.agente]?.[0]||f.agente)} · ${hora(f.criado_em)}<p>${f.pedido!=null?esc(f.pedido):"<i>Entre para ver o conteúdo.</i>"}</p>${bt(f)}</div>`).join(""):"<p>Nada pendente.</p>"}
-   <h3>HOJE</h3>${hoje.length?`<ul class="hist">${hoje.slice(0,10).map(r=>`<li><time>${hora(r.criado_em)}</time>${esc(PERFIL[r.agente]?.[0]||r.agente)}: ${esc(r.fez)}${r.erro?` — <b style="color:#ff8a8a">${esc(r.erro)}</b>`:""}</li>`).join("")}</ul>`:`<p>${erroDados?"Sem acesso ao livro de ponto.":"Sem registros hoje."}</p>`}`}
-$("painel").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.login)return $("mlogin").style.display="grid";
+   <h3>HOJE</h3>${hoje.length?`<ul class="hist">${hoje.slice(0,10).map(r=>`<li><time>${hora(r.criado_em)}</time>${esc(PERFIL[r.agente]?.[0]||r.agente)}: ${esc(r.fez)}${r.erro?` — <b style="color:#ff8a8a">${esc(r.erro)}</b>`:""}</li>`).join("")}</ul>`:`<p>${erroDados?"Sem acesso ao livro de ponto.":"Sem registros hoje."}</p>`}</div>`}
+$("painel").addEventListener("click",async e=>{if(e.target.closest("#ptit")){$("painel").classList.toggle("fechado");painel();return}const b=e.target.closest("button");if(!b)return;if(b.dataset.login)return $("mlogin").style.display="grid";
   if(b.dataset.id&&ses){b.disabled=true;b.textContent="Salvando…";try{await api("fila_aprovacao?id=eq."+b.dataset.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({decisao:b.dataset.d,decidido_em:new Date().toISOString()})});await carregar()}catch(x){b.disabled=false;b.textContent="Tentar de novo"}}});
 
 /* ================= chat com o Gerente e painel do site ================= */
@@ -500,7 +502,7 @@ function visao(){foco=-1;andares.forEach(A=>{A.g.visible=true;Object.values(A.vi
 function entrar(i){foco=i;const A=andares[i];andares.forEach((B,j)=>B.g.visible=j<=i);cob.visible=false;colunas.forEach(c=>c.visible=false);andares.forEach((B,j)=>{B.teto.visible=j!==i;B.luzTeto.forEach(m=>m.visible=j!==i)});
   ["S","L"].forEach(k=>{A.vid[k].visible=false;A.mul[k].forEach(m=>m.visible=false)});
   const alvo=new THREE.Vector3(0,A.g.position.y+.8,0),pos=alvo.clone().add(new THREE.Vector3(14,17,16));voar(pos,alvo,1.8);ctl.autoRotate=false;
-  $("painel").style.display="block";$("voltar").style.display="block";painel()}
+  $("painel").classList.toggle("fechado",innerWidth<=600);$("painel").style.display="block";$("voltar").style.display="block";painel()}
 $("voltar").onclick=visao;addEventListener("keydown",e=>{if(e.key==="Escape"&&foco>=0)visao()});
 const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let down=null;
 cv.addEventListener("pointerdown",e=>down=[e.clientX,e.clientY]);
