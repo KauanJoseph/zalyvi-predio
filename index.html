@@ -139,10 +139,10 @@ import {CSS2DRenderer,CSS2DObject} from "three/addons/renderers/CSS2DRenderer.js
 
 /* ================= dados (livro de ponto, login, calibração) ================= */
 const URL_SB="https://gzekljaqnpfqwnbfquoz.supabase.co",KEY="sb_publishable_JM2ZF1C3BWgoeOqxyMUeWw_4Gn4v57k";
-const ANDARES=[{n:"Ofertas",a:["ofertas-func","ofertas-conf"]},{n:"Marketing",a:["social-facebook","social-instagram","social-tiktok","social-whatsapp","social-conf","trafego"]},{n:"Revisão do Site",a:["revisao-site"]},
+const ANDARES=[{n:"Ofertas",a:["ofertas-func","ofertas-conf"]},{n:"Marketing",a:["social","social-facebook","social-instagram","social-tiktok","social-whatsapp","social-conf","trafego"]},{n:"Revisão do Site",a:["teste-site","revisao-site"]},
  {n:"Pesquisa",a:["pesquisa"]},{n:"Gerente",a:["gerente"]}];
 const PERFIL={"ofertas-func":["Ofertas",0xff8a3d],"ofertas-conf":["Conferente",0xf5c542],"social":["Social",0xff5fa2],"trafego":["Tráfego",0x5fd38a],
- "revisao-site":["Revisão",0x4aa8ff],"atend-func":["Atendimento",0x2ec4b6],"atend-conf":["Conferente",0xa98bff],"pesquisa":["Pesquisa",0xe07a5f],"gerente":["Gerente",0x8DAFC8],"social-facebook":["Facebook",0x1877f2],"social-instagram":["Instagram",0xe1306c],"social-tiktok":["TikTok",0x25f4ee],"social-whatsapp":["WhatsApp",0x25d366],"social-conf":["Conf. Social",0xf5c542]};
+ "revisao-site":["Revisão",0x4aa8ff],"teste-site":["Teste do Site",0x4aa8ff],"atend-func":["Atendimento",0x2ec4b6],"atend-conf":["Conferente",0xa98bff],"pesquisa":["Pesquisa",0xe07a5f],"gerente":["Gerente",0x8DAFC8],"social-facebook":["Facebook",0x1877f2],"social-instagram":["Instagram",0xe1306c],"social-tiktok":["TikTok",0x25f4ee],"social-whatsapp":["WhatsApp",0x25d366],"social-conf":["Conf. Social",0xf5c542]};
 const ST={trabalhando:["TRABALHANDO","T"],parado:["PARADO","P"],erro:["ERRO","E"],"aguardando aprovação":["AGUARDANDO APROVAÇÃO","A"]};
 const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hexcss=n=>"#"+n.toString(16).padStart(6,"0");
@@ -544,6 +544,7 @@ window.__zalyvi={entrar,visao,ctl};
 </script>
 </body>
 </html>
+
 
 
 
