@@ -346,7 +346,7 @@ const sp=new Float32Array(3000*3);for(let i=0;i<3000;i++){const t=Math.random()*
 const eg=new THREE.BufferGeometry();eg.setAttribute("position",new THREE.BufferAttribute(sp,3));const estrelas=new THREE.Points(eg,new THREE.PointsMaterial({color:0xffffff,size:2.2,sizeAttenuation:false,transparent:true,fog:false}));S.add(estrelas);
 
 /* ================= prédio ================= */
-const N=7,HF=4.2,W=18,D=13,Y0=4.6,predio=new THREE.Group();S.add(predio);
+const N=ANDARES.length,HF=4.2,W=18,D=13,Y0=4.6,predio=new THREE.Group();S.add(predio);
 // térreo com portas de vidro
 box(predio,W+1.4,.4,D+1.4,0,0,0,M.est);box(predio,W,Y0-.4,D,0,.4,0,MS(0xe9e6df,{roughness:.6}),false);
 box(predio,8,3.4,.15,0,.4,D/2+.05,M.vidro,false);box(predio,.12,3.4,.2,0,.4,D/2+.1,M.det);box(predio,8.4,.25,.3,0,3.8,D/2+.1,M.det);
