@@ -460,7 +460,11 @@ ANDARES.forEach((A,i)=>A.a.forEach((ag,k)=>bon.push(criaBoneco(ag,i,k))));
 function decidir(b){const s=salas[b.i],st=statusDe(b.ag);b.st=st;
   if(st==="trabalhando"){const r=Math.random();if(r<.6){b.alvo=s.w[(b.k+Math.floor(Math.random()*2))%s.w.length];b.acao="digita";b.t=8+Math.random()*7}
     else if(r<.8){b.alvo=s.q;b.acao="quadro";b.t=5}else{const o=bon.find(c=>c.i===b.i&&c!==b);b.alvo=o?{x:o.g.position.x+1,z:o.g.position.z+.4,ry:-Math.PI/2}:s.q;b.acao="conversa";b.t=5}}
-  else if(st==="parado"){b.alvo=s.r[b.k%2];b.acao="descansa";b.t=1e9}else{b.alvo=s.w[b.k%s.w.length];b.acao=st==="erro"?"erro":"espera";b.t=1e9}}
+  else if(st==="parado"){const r=Math.random();
+    if(r<.25){b.alvo=s.r[b.k%2];b.acao="descansa";b.t=6+Math.random()*8}
+    else if(r<.55){const o=bon.find(c=>c.i===b.i&&c!==b);b.alvo=o?{x:o.g.position.x+1,z:o.g.position.z+.4,ry:-Math.PI/2}:s.q;b.acao="conversa";b.t=5+Math.random()*4}
+    else{b.alvo={x:-6+Math.random()*12,z:-4+Math.random()*7,ry:Math.random()*6.28};b.acao="passeia";b.t=0.1}}
+  else{b.alvo=s.w[b.k%s.w.length];b.acao=st==="erro"?"erro":"espera";b.t=1e9}}
 function animaBoneco(b,dt,t){if(!b.acao||statusDe(b.ag)!==b.st)decidir(b);const p=b.g.position,dx=b.alvo.x-p.x,dz=b.alvo.z-p.z,d=Math.hypot(dx,dz),[pe,pd]=b.pernas,[be,bd]=b.bracos;
   b.quadril.position.y=.95;b.tronco.rotation.x=0;be.rotation.set(0,0,0);bd.rotation.set(0,0,0);pe.rotation.set(0,0,0);pd.rotation.set(0,0,0);b.fala=0;
   if(d>.06){const v=Math.min(d,1.5*dt);p.x+=dx/d*v;p.z+=dz/d*v;const alvoR=Math.atan2(dx,dz);b.g.rotation.y+=(((alvoR-b.g.rotation.y+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI)*Math.min(1,dt*8);
