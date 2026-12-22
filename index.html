@@ -60,7 +60,7 @@ input{height:42px;border-radius:8px;border:1px solid #4a4f5a;background:#15171b;
 #fchat{display:flex;gap:6px;margin-top:10px}#fchat textarea{flex:1;min-height:44px;max-height:120px;resize:vertical;border-radius:8px;border:1px solid #4a4f5a;background:#15171b;color:#fff;padding:8px;font:16px Manrope,sans-serif}
 #fchat[hidden]{display:none}#fchat button{width:80px;border:0;border-radius:8px;background:var(--led);color:#14202a;font:800 14px Manrope,sans-serif;cursor:pointer}
 .nota{font-size:12px;color:var(--mut);margin:8px 0 0}
-.lista{list-style:none;margin:0;padding:0;font-size:13px}.lista li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #353a44}.lista li span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lista li span:last-child{flex:none}
+.lista{list-style:none;margin:0;padding:0;font-size:13px}.lista li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #353a44}.lista li span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lista li span:last-child,.lista li b{flex:none;white-space:nowrap}
 .barras{display:flex;align-items:flex-end;gap:4px;height:90px;margin:6px 0}.barras div{flex:1;background:var(--led);border-radius:3px 3px 0 0;position:relative;min-height:2px}.barras div i{position:absolute;bottom:-16px;left:0;right:0;text-align:center;font-size:9px;font-style:normal;color:var(--mut)}
 #notif{position:fixed;left:14px;top:120px;width:330px;max-height:calc(100% - 150px);display:flex;flex-direction:column;background:rgba(32,35,41,.92);backdrop-filter:blur(10px);border:1px solid var(--led);border-radius:14px;z-index:3}
 #notif[hidden]{display:none}
@@ -95,6 +95,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-o
   <div class="chip" id="c5">5h <b>–</b></div>
   <div class="chip" id="cs">Semana <b>–</b></div>
   <button class="btn led" id="cal" hidden>Calibrar</button>
+  <button class="btn led" id="bhoje">Hoje</button>
   <button class="btn led" id="bchat">Chat</button>
   <button class="btn" id="bsite">Site</button>
   <button class="btn" id="benc">Encerrados</button>
@@ -139,10 +140,10 @@ import {CSS2DRenderer,CSS2DObject} from "three/addons/renderers/CSS2DRenderer.js
 
 /* ================= dados (livro de ponto, login, calibração) ================= */
 const URL_SB="https://gzekljaqnpfqwnbfquoz.supabase.co",KEY="sb_publishable_JM2ZF1C3BWgoeOqxyMUeWw_4Gn4v57k";
-const ANDARES=[{n:"Ofertas",a:["ofertas-func","ofertas-conf"]},{n:"Marketing",a:["social-whatsapp"]},{n:"Revisão do Site",a:["teste-site","revisao-site"]},
+const ANDARES=[{n:"Ofertas",a:["ofertas-func","ofertas-conf"]},{n:"Marketing",a:["social-whatsapp","blog"]},{n:"Revisão do Site",a:["teste-site","revisao-site"]},
  {n:"Pesquisa",a:["pesquisa"]},{n:"Gerente",a:["gerente"]}];
 const PERFIL={"ofertas-func":["Ofertas",0xff8a3d],"ofertas-conf":["Conferente",0xf5c542],"social":["Social",0xff5fa2],"trafego":["Tráfego",0x5fd38a],
- "revisao-site":["Revisão",0x4aa8ff],"teste-site":["Teste do Site",0x4aa8ff],"atend-func":["Atendimento",0x2ec4b6],"atend-conf":["Conferente",0xa98bff],"pesquisa":["Pesquisa",0xe07a5f],"gerente":["Gerente",0x8DAFC8],"social-facebook":["Facebook",0x1877f2],"social-instagram":["Instagram",0xe1306c],"social-tiktok":["TikTok",0x25f4ee],"social-whatsapp":["WhatsApp",0x25d366],"social-conf":["Conf. Social",0xf5c542]};
+ "revisao-site":["Revisão",0x4aa8ff],"teste-site":["Teste do Site",0x4aa8ff],"atend-func":["Atendimento",0x2ec4b6],"atend-conf":["Conferente",0xa98bff],"pesquisa":["Pesquisa",0xe07a5f],"gerente":["Gerente",0x8DAFC8],"social-facebook":["Facebook",0x1877f2],"social-instagram":["Instagram",0xe1306c],"social-tiktok":["TikTok",0x25f4ee],"social-whatsapp":["WhatsApp",0x25d366],"blog":["Blog",0xe9a23b],"social-conf":["Conf. Social",0xf5c542]};
 const ST={trabalhando:["TRABALHANDO","T"],parado:["PARADO","P"],erro:["ERRO","E"],"aguardando aprovação":["AGUARDANDO APROVAÇÃO","A"]};
 const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hexcss=n=>"#"+n.toString(16).padStart(6,"0");
@@ -155,12 +156,18 @@ async function api(path,opt={}){if(ses&&Date.now()>ses.exp){try{await auth({refr
   const h={apikey:KEY,"Content-Type":"application/json",...(opt.headers||{})};if(ses)h.Authorization="Bearer "+ses.t;
   const r=await fetch(URL_SB+"/rest/v1/"+path,{...opt,headers:h});if(r.status===401&&ses){sair();throw new Error("sessão expirada")}
   if(!r.ok)throw new Error(String(r.status));const tx=await r.text();return tx?JSON.parse(tx):null}
+/* o Supabase devolve no máximo 1000 linhas por pedido: junta as páginas (até 20 mil) */
+async function apiTudo(path){let l=[];for(let o=0;o<20000;o+=1000){const p=await api(path+"&limit=1000&offset="+o);l=l.concat(p);if(p.length<1000)break}return l}
+let pontoEm=0,pontoLog=null;
+/* relê os 8 dias a cada 10 min; entre um e outro, busca só o que é novo */
+async function lerPonto(){const campos="&select=id,criado_em,agente,status,tokens"+(ses?",fez,erro":"");
+  if(!pontoEm||pontoLog!==!!ses||Date.now()-pontoEm>6e5){const l=await apiTudo("ponto?criado_em=gte."+new Date(Date.now()-8*864e5).toISOString()+"&order=id.desc"+campos);pontoEm=Date.now();pontoLog=!!ses;return l}
+  return (await apiTudo("ponto?id=gt."+(ponto[0]?.id||0)+"&order=id.desc"+campos)).concat(ponto)}
 const statusDe=ag=>{const r=ponto.find(p=>p.agente===ag);return r&&ST[r.status]?r.status:"parado"};
 const ultima=ag=>{const r=ponto.find(p=>p.agente===ag&&p.fez);return r?(r.erro||r.fez):""};
 const hojeLocal=d=>new Date(d).toDateString()===new Date().toDateString();
 async function carregar(){
-  try{const desde=new Date(Date.now()-8*864e5).toISOString();
-    [ponto,fila]=await Promise.all([api(`ponto?criado_em=gte.${desde}&order=id.desc&limit=4000&select=id,criado_em,agente,status,tokens${ses?",fez,erro":""}`),
+  try{[ponto,fila]=await Promise.all([lerPonto(),
       api("fila_aprovacao?decisao=eq.pendente&order=id.asc&select="+(ses?"id,criado_em,agente,tipo,pedido":"id,criado_em,agente,tipo"))]);
     cfg={};(await api("config?select=chave,valor")).forEach(x=>cfg[x.chave]=x.valor==null?null:+x.valor);erroDados="";
     $("st").textContent="Livro de ponto · "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+" · "+fila.length+" na fila";
@@ -224,7 +231,7 @@ $("fcal").addEventListener("submit",async e=>{e.preventDefault();$("mcl").textCo
   const t5=somaDesde(r5-5*36e5),ts=somaDesde(rs-7*864e5),linhas=[{chave:"reset_5h",valor:r5},{chave:"reset_sem",valor:rs},{chave:"p5_man",valor:p5},{chave:"ps_man",valor:ps},{chave:"cal_em",valor:agora}];
   if(p5>0&&t5>0)linhas.push({chave:"tok_pct_5h",valor:Math.round(t5/p5)});if(ps>0&&ts>0)linhas.push({chave:"tok_pct_sem",valor:Math.round(ts/ps)});
   try{await api("config?on_conflict=chave",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(linhas)});$("mcal").style.display="none";await carregar();
-    if(linhas.length<7)$("st").textContent="Calibração salva em parte: ainda não há tokens registrados nessa janela."}catch(x){$("mcl").textContent="Não salvou ("+x.message+"). Rode o predio2.sql no Supabase."}});
+    if(linhas.length<7)$("st").textContent="Calibração salva em parte: ainda não há tokens registrados nessa janela."}catch(x){$("mcl").textContent="Não salvou ("+x.message+"). Tente de novo em um minuto."}});
 function painel(){const A=ANDARES[foco],pn=$("painel"),hora=d=>new Date(d).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
   const sts=A.a.map(statusDe),ativos=sts.filter(s=>s==="trabalhando").length,hoje=ponto.filter(r=>A.a.includes(r.agente)&&hojeLocal(r.criado_em)),pend=fila.filter(f=>A.a.includes(f.agente));
   const bt=f=>ses?`<div class="bts"><button class="sim" data-id="${+f.id}" data-d="aprovado">Aprovar</button><button class="nao" data-id="${+f.id}" data-d="negado">Recusar</button></div>`:`<div class="bts"><button class="ent" data-login="1">Entre para aprovar</button></div>`;
@@ -239,32 +246,48 @@ $("painel").addEventListener("click",async e=>{if(e.target.closest("#ptit")){$("
 
 /* ================= chat com o Gerente e painel do site ================= */
 let gav="";const dm=d=>new Date(d).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
-function abrirGav(q){gav=q;$("gav").style.display="flex";$("gtit").textContent=q==="chat"?"Chat com o Gerente":q==="enc"?"Ofertas encerradas":"Site zalyvi.com";$("fchat").hidden=!(q==="chat"&&ses);
-  if(!ses){$("gcorpo").innerHTML=`<p>Só o dono vê ${q==="chat"?"o chat":q==="enc"?"os encerrados":"os números do site"}.</p><div class="bts"><button class="ent" data-login="1">Entrar</button></div>`;return}
-  $("gcorpo").innerHTML="<p>Carregando…</p>";q==="chat"?verChat():q==="enc"?verEnc():verSite()}
+function abrirGav(q){gav=q;$("gav").style.display="flex";$("gtit").textContent=q==="chat"?"Chat com o Gerente":q==="enc"?"Ofertas encerradas":q==="hoje"?"A empresa hoje":"Site zalyvi.com";$("fchat").hidden=!(q==="chat"&&ses);
+  if(!ses){$("gcorpo").innerHTML=`<p>Só o dono vê ${q==="chat"?"o chat":q==="enc"?"os encerrados":q==="hoje"?"o resumo do dia":"os números do site"}.</p><div class="bts"><button class="ent" data-login="1">Entrar</button></div>`;return}
+  $("gcorpo").innerHTML="<p>Carregando…</p>";q==="chat"?verChat():q==="enc"?verEnc():q==="hoje"?verHoje():verSite()}
 $("benc").onclick=()=>gav==="enc"?fecharGav():abrirGav("enc");
 const WIX_CLIENT="58d1dcfd-bc55-4409-bc99-3ee5d549a7c9";let wixTok=null;
 async function wix(path,body){if(!wixTok||wixTok.exp<Date.now()){const r=await fetch("https://www.wixapis.com/oauth2/token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clientId:WIX_CLIENT,grantType:"anonymous"})});
     if(!r.ok)throw new Error("Wix "+r.status);const j=await r.json();wixTok={t:j.access_token,exp:Date.now()+j.expires_in*1000-60000}}
   const r=await fetch("https://www.wixapis.com"+path,{method:"POST",headers:{Authorization:wixTok.t,"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok)throw new Error("Wix "+r.status);return r.json()}
-async function verEnc(){try{const r=await wix("/wix-data/v2/items/query",{dataCollectionId:"Ofertas",query:{sort:[{fieldName:"_updatedDate",order:"DESC"}],paging:{limit:100}}});if(gav!=="enc")return;
+async function verEnc(){try{const r=await wix("/wix-data/v2/items/query",{dataCollectionId:"Ofertas",query:{sort:[{fieldName:"_updatedDate",order:"DESC"}],paging:{limit:1000}}});if(gav!=="enc")return;
     const tg=o=>(Array.isArray(o.tags)?o.tags.join(" "):String(o.tags||"")).toLowerCase(),enc=(r.dataItems||[]).map(d=>d.data||{}).filter(o=>tg(o).includes("encerrada"));
-    $("gcorpo").innerHTML=`<p class="nota" style="margin:0 0 8px">Ofertas que os agentes tiraram do ar (tag "encerrada"). Para desfazer, tire a tag no CMS do Wix.</p>`+(enc.length?enc.map(o=>`<div class="item"><b>${esc(o.title)}</b><p>${esc(o.loja||"")} · ${o.preco!=null?"R$ "+esc(o.preco):""} · mudou em ${dm(o._updatedDate)}</p>${o.slug?`<a href="https://www.zalyvi.com/oferta/${encodeURIComponent(o.slug)}" target="_blank" rel="noopener" style="color:var(--led)">Ver no site ↗</a>`:""}</div>`).join(""):"<p>Nenhuma oferta encerrada. 👍</p>")}
+    $("gcorpo").innerHTML=`<p class="nota" style="margin:0 0 8px">Ofertas que os agentes tiraram do ar (tag "encerrada"). Para desfazer, tire a tag no CMS do Wix.</p>`+(enc.length?enc.map(o=>`<div class="item"><b>${esc(o.title)}</b><p>${esc(o.loja||"")} · ${esc(o.preco||"")} · mudou em ${dm(dataWix(o._updatedDate))}</p>${o.slug?`<a href="https://www.zalyvi.com/oferta/${encodeURIComponent(o.slug)}" target="_blank" rel="noopener" style="color:var(--led)">Ver no site ↗</a>`:""}</div>`).join(""):"<p>Nenhuma oferta encerrada. 👍</p>")}
   catch(e){$("gcorpo").innerHTML=`<p>Não consegui ler as ofertas do Wix (${esc(e.message)}).</p>`}}
 const fecharGav=()=>{gav="";$("gav").style.display="none"};
-$("gfecha").onclick=fecharGav;$("bchat").onclick=()=>gav==="chat"?fecharGav():abrirGav("chat");$("bsite").onclick=()=>gav==="site"?fecharGav():abrirGav("site");
+$("gfecha").onclick=fecharGav;$("bchat").onclick=()=>gav==="chat"?fecharGav():abrirGav("chat");$("bhoje").onclick=()=>gav==="hoje"?fecharGav():abrirGav("hoje");$("bsite").onclick=()=>gav==="site"?fecharGav():abrirGav("site");
 $("gcorpo").addEventListener("click",e=>{if(e.target.closest("[data-login]"))$("mlogin").style.display="grid"});
 async function verChat(){try{const m=await api("chat?order=id.desc&limit=60&select=id,criado_em,de,texto");if(gav!=="chat")return;
     const c=$("gcorpo"),fim=c.scrollHeight-c.scrollTop-c.clientHeight<40;
     c.innerHTML=`<div class="msgs">${m.reverse().map(x=>`<div class="bal ${x.de!=="dono"?"gerente":"dono"}">${esc(x.texto)}<time>${x.de!=="dono"?esc((PERFIL[x.de]||[x.de])[0]):"Você"} · ${dm(x.criado_em)}</time></div>`).join("")||"<p>Nenhuma mensagem ainda.</p>"}</div>
      <p class="nota">O Gerente responde em segundos (com o PC ligado).</p>`;if(fim||!m.length)c.scrollTop=c.scrollHeight}
-  catch(e){$("gcorpo").innerHTML=`<p>O chat ainda não existe no Supabase. Rode o <b>chat.sql</b> no SQL Editor. (${esc(e.message)})</p>`}}
+  catch(e){$("gcorpo").innerHTML=`<p>Não consegui abrir o chat agora (${esc(e.message)}). Confira a internet e tente de novo.</p>`}}
 $("fchat").addEventListener("submit",async e=>{e.preventDefault();const t=$("ctxt").value.trim();if(!t)return;const b=$("fchat").querySelector("button");b.disabled=true;
   try{await api("chat",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({de:"dono",texto:t})});$("ctxt").value="";await verChat();$("gcorpo").scrollTop=1e9}
-  catch(x){alert("Não enviou ("+x.message+"). Rode o chat.sql no Supabase.")}b.disabled=false});
+  catch(x){alert("Não enviou ("+x.message+"). Tente de novo em um minuto.")}b.disabled=false});
 $("ctxt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("fchat").requestSubmit()}});
+/* rodadas marcadas nas agendas do computador: mudou lá, mude aqui */
+const RODADAS={"pesquisa":[6,9,12,15,18,20],"revisao-site":[5,7,9,11,13,15,17,19,21,23],"gerente":[4,21]};
+const dataWix=v=>new Date(v&&v.$date||v||0);
+function rodadas(){const ag=Date.now();return Object.entries(RODADAS).map(([a,hs])=>{const em=(h,d=0)=>{const x=new Date();x.setHours(h,0,0,0);return x.getTime()+d*864e5};
+  const prox=hs.map(h=>em(h)).find(x=>x>ag)||em(hs[0],1),ult=hs.map(h=>em(h)).filter(x=>x<=ag).pop();
+  const fez=ult&&ponto.some(p=>p.agente===a&&new Date(p.criado_em).getTime()>=ult),st=!ult?["P","começa "+hm(prox)]:fez?["T","rodou às "+hm(ult)]:ag-ult<36e5?["A","esperando a das "+hm(ult)]:["E","não registrou a das "+hm(ult)];
+  return `<div class="ag"><span>${esc(PERFIL[a][0])}<br><small style="color:var(--mut)">próxima: ${hm(prox)}</small></span><span class="tag ${st[0]}" style="align-self:center">${st[1]}</span></div>`}).join("")}
+async function verHoje(){const m0=new Date();m0.setHours(0,0,0,0);
+  const [w,v,c]=await Promise.all([wix("/wix-data/v2/items/query",{dataCollectionId:"Ofertas",query:{paging:{limit:1000}}}).catch(()=>null),apiTudo("visitas?criado_em=gte."+m0.toISOString()+"&order=criado_em.desc&select=criado_em").catch(()=>null),apiTudo("cliques?criado_em=gte."+m0.toISOString()+"&order=criado_em.desc&select=criado_em").catch(()=>null)]);
+  if(gav!=="hoje")return;const of=w?(w.dataItems||[]).map(d=>d.data||{}).filter(o=>!/zalyvi/i.test(o.loja||"")):null,enc=o=>/encerrada/i.test(String(o.tags||"")),n=x=>x==null?"–":x;
+  const novas=of&&of.filter(o=>dataWix(o._createdDate)>=m0),erros=ponto.filter(p=>p.erro&&hojeLocal(p.criado_em));
+  $("gcorpo").innerHTML=`<div class="stats"><div><b>${n(of&&of.filter(o=>!enc(o)).length)}</b>ofertas no ar</div><div><b>${n(novas&&novas.length)}</b>novas hoje</div><div><b>${n(of&&of.filter(o=>enc(o)&&dataWix(o._updatedDate)>=m0).length)}</b>encerradas hoje</div></div>
+   <div class="stats"><div><b>${n(v&&v.length)}</b>visitas hoje</div><div><b>${n(c&&c.length)}</b>cliques hoje</div><div><b>${erros.length}</b>erros hoje</div></div>
+   <h3>RODADAS DOS AGENTES</h3>${rodadas()}
+   <h3>ERROS DE HOJE</h3>${erros.length?erros.slice(0,5).map(p=>`<div class="item"><b>${esc((PERFIL[p.agente]||[p.agente])[0])}</b> · ${hm(p.criado_em)}<p>${esc(p.erro)}</p></div>`).join(""):"<p>Nenhum erro hoje. 👍</p>"}
+   <h3>OFERTAS NOVAS DE HOJE</h3>${novas&&novas.length?`<ul class="lista">${novas.map(o=>`<li><span>${esc(o.title)}</span><b>${esc(o.preco||"")}</b></li>`).join("")}</ul>`:"<p>Nenhuma ainda.</p>"}`}
 async function verSite(){try{const desde=new Date(Date.now()-7*864e5);desde.setHours(0,0,0,0);
-    const[v,c]=await Promise.all([api(`visitas?criado_em=gte.${desde.toISOString()}&select=criado_em,pagina,origem,dispositivo&limit=20000`),api(`cliques?criado_em=gte.${desde.toISOString()}&select=criado_em,slug,loja&limit=20000`)]);if(gav!=="site")return;
+    const[v,c]=await Promise.all([apiTudo(`visitas?criado_em=gte.${desde.toISOString()}&order=criado_em.desc&select=criado_em,pagina,origem,dispositivo`),apiTudo(`cliques?criado_em=gte.${desde.toISOString()}&order=criado_em.desc&select=criado_em,slug,loja`)]);if(gav!=="site")return;
     const hoje=a=>a.filter(x=>hojeLocal(x.criado_em)).length,top=(a,k,n=5)=>Object.entries(a.reduce((o,x)=>{const c=x[k]||"(direto)";o[c]=(o[c]||0)+1;return o},{})).sort((a,b)=>b[1]-a[1]).slice(0,n);
     const dias=[...Array(7)].map((_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-6+i);return d}),pd=dias.map(d=>v.filter(x=>new Date(x.criado_em).toDateString()===d.toDateString()).length),mx=Math.max(1,...pd);
     const cel=v.filter(x=>x.dispositivo==="celular").length,li=a=>a.length?`<ul class="lista">${a.map(([k,n])=>`<li><span>${esc(k)}</span><b>${n}</b></li>`).join("")}</ul>`:"<p>Nada ainda.</p>";
@@ -277,12 +300,14 @@ setInterval(()=>{if(!document.hidden&&gav==="chat"&&ses)verChat()},15000);
 
 /* ================= motor 3D ================= */
 const cv=$("cv"),R=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:"high-performance"});
-R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.outputColorSpace=THREE.SRGBColorSpace;
+/* aparelho fraco ou celular: menos pixels, sombra menor e sem o sombreado de cantos */
+const leve=innerWidth<=820||(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4;
+R.setPixelRatio(Math.min(devicePixelRatio,leve?1.25:2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.outputColorSpace=THREE.SRGBColorSpace;
 const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(35,1,.5,3000);
 const rot=new CSS2DRenderer({element:$("rot")});
 const ctl=new OrbitControls(C,cv);ctl.enableDamping=true;ctl.autoRotate=true;ctl.autoRotateSpeed=.18;ctl.maxPolarAngle=1.45;ctl.minDistance=12;ctl.maxDistance=260;ctl.enablePan=false;
 const comp=new EffectComposer(R),rp=new RenderPass(S,C);comp.addPass(rp);
-const ssao=new SSAOPass(S,C,1,1);ssao.kernelRadius=5;ssao.minDistance=.0008;ssao.maxDistance=.04;comp.addPass(ssao);
+const ssao=new SSAOPass(S,C,1,1);ssao.kernelRadius=5;ssao.minDistance=.0008;ssao.maxDistance=.04;ssao.enabled=!leve;comp.addPass(ssao);
 const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.38,.45,.96);comp.addPass(bloom);
 comp.addPass(new OutputPass());const smaa=new SMAAPass(1,1);comp.addPass(smaa);
 const pmrem=new THREE.PMREMGenerator(R);
@@ -303,14 +328,14 @@ function texCanvas(w,h,draw){const c=document.createElement("canvas");c.width=w;
 function placa(p,w,h,x,y,z,tex,ry=0,brilho=1.2){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:tex,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:brilho,roughness:.3}));m.position.set(x,y,z);m.rotation.y=ry;p.add(m);return m}
 
 /* ================= cenário ================= */
-const sol=new THREE.DirectionalLight(0xffffff,3);sol.castShadow=true;sol.shadow.mapSize.set(4096,4096);Object.assign(sol.shadow.camera,{left:-70,right:70,top:70,bottom:-70,near:1,far:400});sol.shadow.bias=-.0004;sol.shadow.normalBias=.03;S.add(sol,sol.target);
+const sol=new THREE.DirectionalLight(0xffffff,3);sol.castShadow=true;sol.shadow.mapSize.set(leve?1024:4096,leve?1024:4096);Object.assign(sol.shadow.camera,{left:-70,right:70,top:70,bottom:-70,near:1,far:400});sol.shadow.bias=-.0004;sol.shadow.normalBias=.03;S.add(sol,sol.target);
 const hemi=new THREE.HemisphereLight(0xcfe6ff,0x5a4a32,.35);S.add(hemi);
 // areia
 const areiaTex=["areia-cor.jpg","areia-normal.jpg","areia-rough.jpg"].map((f,i)=>{const t=tl.load("assets/"+f);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(40,20);if(i===0)t.colorSpace=THREE.SRGBColorSpace;return t});
 const areia=new THREE.Mesh(new THREE.PlaneGeometry(1400,360),new THREE.MeshStandardMaterial({normalMap:areiaTex[1],roughnessMap:areiaTex[2],color:0xe9d3a4}));
 areia.rotation.x=-Math.PI/2;areia.position.set(0,0,135);areia.receiveShadow=true;S.add(areia);
 // mar
-const agua=new Water(new THREE.PlaneGeometry(2400,1600),{textureWidth:1024,textureHeight:1024,waterNormals:tl.load("https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/waternormals.jpg",t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping}),
+const agua=new Water(new THREE.PlaneGeometry(2400,1600),{textureWidth:leve?512:1024,textureHeight:leve?512:1024,waterNormals:tl.load("https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/waternormals.jpg",t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping}),
   sunDirection:new THREE.Vector3(),sunColor:0xffffff,waterColor:0x0e5a7a,distortionScale:3.2,fog:false});
 agua.rotation.x=-Math.PI/2;agua.position.set(0,-.25,-845);S.add(agua);
 const espuma=new THREE.Mesh(new THREE.PlaneGeometry(900,3),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.7,roughness:1}));espuma.rotation.x=-Math.PI/2;espuma.position.set(0,.05,-45);S.add(espuma);
@@ -518,7 +543,9 @@ function tam(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);comp.setSiz
 addEventListener("resize",tam);
 
 /* ================= laço ================= */
-const relogio=new THREE.Clock();
+const relogio=new THREE.Clock();let qn=0,q0=0;
+/* mede 60 quadros depois de abrir: abaixo de 25 por segundo, baixa a qualidade sozinho */
+function medir(){if(qn<0||document.hidden){if(qn>0)qn=0;return}if(++qn===30)q0=performance.now();if(qn===90){if(60000/(performance.now()-q0)<25){ssao.enabled=false;R.setPixelRatio(1);comp.setPixelRatio(1);tam()}qn=-1}}
 function frame(){const dt=Math.min(.05,relogio.getDelta()),t=relogio.elapsedTime;
   if(voo){const k=Math.min(1,(t-0)*0+(performance.now()/1000-voo.ini)/voo.dur),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;C.position.lerpVectors(voo.p0,voo.p1,e);ctl.target.lerpVectors(voo.t0,voo.t1,e);if(k>=1)voo=null}
   ctl.update();agua.material.uniforms.time.value+=dt*.6;
@@ -530,7 +557,7 @@ function frame(){const dt=Math.min(.05,relogio.getDelta()),t=relogio.elapsedTime
     A.luz.intensity=(trab?18:4)*(.3+noite);A.alerta.intensity=erro&&pisca?60:0;A.led.emissive.set(erro&&pisca?0xff3030:0x8DAFC8);A.led.emissiveIntensity=3.2+noite*2});
   anim.forEach(f=>f(t));
   bon.forEach(b=>{animaBoneco(b,dt,t);const fala=foco===b.i&&b.fala;b.balao.visible=fala;b.plaq.visible=foco===b.i;b.excl.visible=!!b.espera&&(foco<0||foco===b.i);if(fala)b.bl.textContent=ultima(b.ag)||"Trabalhando…"});
-  comp.render();rot.render(S,C);requestAnimationFrame(frame)}
+  comp.render();rot.render(S,C);medir();requestAnimationFrame(frame)}
 
 /* ================= início ================= */
 const rg=new RGBELoader();
