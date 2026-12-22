@@ -271,7 +271,7 @@ $("fchat").addEventListener("submit",async e=>{e.preventDefault();const t=$("ctx
   catch(x){alert("Não enviou ("+x.message+"). Tente de novo em um minuto.")}b.disabled=false});
 $("ctxt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("fchat").requestSubmit()}});
 /* rodadas marcadas nas agendas do computador: mudou lá, mude aqui */
-const RODADAS={"pesquisa":[6,9,12,15,18,20],"revisao-site":[5,7,9,11,13,15,17,19,21,23],"gerente":[4,21]};
+const RODADAS={"pesquisa":[6,9,12,15,18,20],"revisao-site":[5,7,9,11,13,15,17,19,21,23],"blog":[10],"gerente":[4,21]};
 const dataWix=v=>new Date(v&&v.$date||v||0);
 function rodadas(){const ag=Date.now();return Object.entries(RODADAS).map(([a,hs])=>{const em=(h,d=0)=>{const x=new Date();x.setHours(h,0,0,0);return x.getTime()+d*864e5};
   const prox=hs.map(h=>em(h)).find(x=>x>ag)||em(hs[0],1),ult=hs.map(h=>em(h)).filter(x=>x<=ag).pop();
