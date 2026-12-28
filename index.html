@@ -145,10 +145,10 @@ import {CSS2DRenderer,CSS2DObject} from "three/addons/renderers/CSS2DRenderer.js
 
 /* ================= dados (livro de ponto, login, calibração) ================= */
 const URL_SB="https://gzekljaqnpfqwnbfquoz.supabase.co",KEY="sb_publishable_JM2ZF1C3BWgoeOqxyMUeWw_4Gn4v57k";
-const ANDARES=[{n:"Ofertas",a:["ofertas-func","ofertas-conf"]},{n:"Marketing",a:["social-whatsapp","blog"]},{n:"Revisão do Site",a:["teste-site","revisao-site"]},
+const ANDARES=[{n:"Ofertas",a:["ofertas-func","ofertas-conf"]},{n:"Marketing",a:["social-whatsapp","blog","stories"]},{n:"Revisão do Site",a:["teste-site","revisao-site"]},
  {n:"Pesquisa",a:["pesquisa"]},{n:"Gerente",a:["gerente"]}];
 const PERFIL={"ofertas-func":["Ofertas",0xff8a3d],"ofertas-conf":["Conferente",0xf5c542],"social":["Social",0xff5fa2],"trafego":["Tráfego",0x5fd38a],
- "revisao-site":["Revisão",0x4aa8ff],"teste-site":["Teste do Site",0x4aa8ff],"atend-func":["Atendimento",0x2ec4b6],"atend-conf":["Conferente",0xa98bff],"pesquisa":["Pesquisa",0xe07a5f],"gerente":["Gerente",0x8DAFC8],"social-facebook":["Facebook",0x1877f2],"social-instagram":["Instagram",0xe1306c],"social-tiktok":["TikTok",0x25f4ee],"social-whatsapp":["WhatsApp",0x25d366],"blog":["Blog",0xe9a23b],"social-conf":["Conf. Social",0xf5c542]};
+ "revisao-site":["Revisão",0x4aa8ff],"teste-site":["Teste do Site",0x4aa8ff],"atend-func":["Atendimento",0x2ec4b6],"atend-conf":["Conferente",0xa98bff],"pesquisa":["Pesquisa",0xe07a5f],"gerente":["Gerente",0x8DAFC8],"social-facebook":["Facebook",0x1877f2],"social-instagram":["Instagram",0xe1306c],"social-tiktok":["TikTok",0x25f4ee],"social-whatsapp":["WhatsApp",0x25d366],"blog":["Blog",0xe9a23b],"stories":["Stories",0xe1306c],"social-conf":["Conf. Social",0xf5c542]};
 const ST={trabalhando:["TRABALHANDO","T"],parado:["PARADO","P"],erro:["ERRO","E"],"aguardando aprovação":["AGUARDANDO APROVAÇÃO","A"]};
 const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hexcss=n=>"#"+n.toString(16).padStart(6,"0");
@@ -276,7 +276,7 @@ $("fchat").addEventListener("submit",async e=>{e.preventDefault();const t=$("ctx
   catch(x){alert("Não enviou ("+x.message+"). Tente de novo em um minuto.")}b.disabled=false});
 $("ctxt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("fchat").requestSubmit()}});
 /* rodadas marcadas nas agendas do computador: mudou lá, mude aqui */
-const RODADAS={"pesquisa":[6,9,12,15,18,20],"revisao-site":[5,7,9,11,13,15,17,19,21,23],"blog":[10],"gerente":[4,21]};
+const RODADAS={"pesquisa":[6,9,12,15,18,20],"revisao-site":[5,7,9,11,13,15,17,19,21,23],"blog":[10],"stories":[20],"gerente":[4,21]};
 const dataWix=v=>new Date(v&&v.$date||v||0);
 function rodadas(){const ag=Date.now();return Object.entries(RODADAS).map(([a,hs])=>{const em=(h,d=0)=>{const x=new Date();x.setHours(h,0,0,0);return x.getTime()+d*864e5};
   const prox=hs.map(h=>em(h)).find(x=>x>ag)||em(hs[0],1),ult=hs.map(h=>em(h)).filter(x=>x<=ag).pop();
@@ -473,6 +473,7 @@ const salas=andares.map((A,i)=>{const p=new THREE.Group();A.g.add(p);const d=DEC
 
 /* ================= bonecos ================= */
 const bon=[];
+const descansoDe=(s,k)=>k<2?s.r[k]:{...s.r[k%2],x:s.r[k%2].x+1.1}; // 3º boneco do andar: ao lado, sem ficar em cima do 1º
 function criaBoneco(ag,i,k){const cor=PERFIL[ag][1],g=new THREE.Group(),acento=MS(cor,{roughness:.5});
   const mk=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;return o};
   const quadril=new THREE.Group();quadril.position.y=.95;g.add(quadril);
@@ -485,14 +486,14 @@ function criaBoneco(ag,i,k){const cor=PERFIL[ag][1],g=new THREE.Group(),acento=M
   const el=document.createElement("div");el.className="plaq";el.style.setProperty("--c",hexcss(cor));const plaq=new CSS2DObject(el);plaq.position.set(0,2.15,0);g.add(plaq);
   const bl=document.createElement("div");bl.className="balao";const balao=new CSS2DObject(bl);balao.position.set(0,2.3,0);g.add(balao);
   const ex=document.createElement("div");ex.className="excl";ex.textContent="!";const excl=new CSS2DObject(ex);excl.position.set(0,2.9,0);g.add(excl);
-  const sala=salas[i],sp=sala.r[k%2];g.position.set(sp.x,.06,sp.z);andares[i].g.add(g);
+  const sala=salas[i],sp=descansoDe(sala,k);g.position.set(sp.x,.06,sp.z);andares[i].g.add(g);
   return{ag,i,k,g,quadril,tronco,pernas,bracos,el,bl,ex,plaq,balao,excl,st:"",acao:"",t:0,alvo:null,fala:0}}
 ANDARES.forEach((A,i)=>A.a.forEach((ag,k)=>bon.push(criaBoneco(ag,i,k))));
 function decidir(b){const s=salas[b.i],st=statusDe(b.ag);b.st=st;
   if(st==="trabalhando"){const r=Math.random();if(r<.6){b.alvo=s.w[(b.k+Math.floor(Math.random()*2))%s.w.length];b.acao="digita";b.t=8+Math.random()*7}
     else if(r<.8){b.alvo=s.q;b.acao="quadro";b.t=5}else{const o=bon.find(c=>c.i===b.i&&c!==b);b.alvo=o?{x:o.g.position.x+1,z:o.g.position.z+.4,ry:-Math.PI/2}:s.q;b.acao="conversa";b.t=5}}
   else if(st==="parado"){const r=Math.random();
-    if(r<.25){b.alvo=s.r[b.k%2];b.acao="descansa";b.t=6+Math.random()*8}
+    if(r<.25){b.alvo=descansoDe(s,b.k);b.acao="descansa";b.t=6+Math.random()*8}
     else if(r<.55){const o=bon.find(c=>c.i===b.i&&c!==b);b.alvo=o?{x:o.g.position.x+1,z:o.g.position.z+.4,ry:-Math.PI/2}:s.q;b.acao="conversa";b.t=5+Math.random()*4}
     else{b.alvo={x:-6+Math.random()*12,z:-4+Math.random()*7,ry:Math.random()*6.28};b.acao="passeia";b.t=0.1}}
   else{b.alvo=s.w[b.k%s.w.length];b.acao=st==="erro"?"erro":"espera";b.t=1e9}}
