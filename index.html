@@ -121,7 +121,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-o
   <div class="bts"><button type="button" class="nao" data-fecha>Cancelar</button><button class="ent">Entrar</button></div><div class="msg" id="mlg"></div>
 </form></div>
 <div class="modal" id="mcal"><form id="fcal">
-  <h2>Calibrar uso</h2><small>Copie os números do /usage agora. O prédio calcula quantos tokens valem 1% do seu plano.</small>
+  <h2>Calibrar uso</h2><small>O prédio já lê o uso real sozinho, a cada 5 minutos. Use só se o vigia estiver desligado: copie os números do /usage.</small>
   <label>Janela de 5h (%)<input id="p5" type="number" min="0" max="100" step="1" required></label>
   <label>Janela renova às<input id="r5" type="time" required></label>
   <label>Semana (%)<input id="ps" type="number" min="0" max="100" step="1" required></label>
@@ -209,17 +209,17 @@ function notif(){const box=$("notif");box.hidden=!ses;if(!ses)return;
   $("nlista").querySelectorAll("[data-fid]").forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent="Salvando…";
     try{await api("fila_aprovacao?id=eq."+b.dataset.fid,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({decisao:b.dataset.d,decidido_em:new Date().toISOString()})});await carregar()}catch(x){b.disabled=false;b.textContent="Tentar de novo"}});
   if(!f&&document.visibilityState==="visible")setTimeout(marcarVisto,4000)}
-const somaDesde=ms=>ponto.reduce((s,p)=>s+(new Date(p.criado_em).getTime()>=ms?(p.tokens||0):0),0);
 function janelas(){const agora=Date.now(),o={};
-  if(cfg.reset_5h){let r=cfg.reset_5h;while(r<agora)r+=5*36e5;o.r5=r;o.i5=r-5*36e5;if(cfg.tok_pct_5h)o.p5=somaDesde(o.i5)/cfg.tok_pct_5h}
-  if(cfg.reset_sem){let r=cfg.reset_sem;while(r<agora)r+=7*864e5;o.rs=r;o.is=r-7*864e5;if(cfg.tok_pct_sem)o.ps=somaDesde(o.is)/cfg.tok_pct_sem;o.meta=(cfg.meta_sem||90)*(agora-o.is)/(7*864e5)}
-  /* sem tokens registrados ainda: usa o % digitado na calibração (vale até a janela renovar) */
-  if(o.p5==null&&cfg.p5_man!=null&&cfg.cal_em&&o.i5&&cfg.cal_em>=o.i5)o.p5=cfg.p5_man;
-  if(o.ps==null&&cfg.ps_man!=null&&cfg.cal_em&&o.is&&cfg.cal_em>=o.is){o.ps=cfg.ps_man;if(o.meta==null)o.meta=(cfg.meta_sem||90)*(agora-o.is)/(7*864e5)}
+  if(cfg.reset_5h){let r=cfg.reset_5h;while(r<agora)r+=5*36e5;o.r5=r;o.i5=r-5*36e5;}
+  if(cfg.reset_sem){let r=cfg.reset_sem;while(r<agora)r+=7*864e5;o.rs=r;o.is=r-7*864e5;o.meta=(cfg.meta_sem||90)*(agora-o.is)/(7*864e5)}
+  /* % real do plano: o vigia lê o /usage e grava a cada 5 min (uso-real.ps1). Janela renovou depois da leitura = 0% até a próxima */
+  if(cfg.p5_man!=null&&cfg.cal_em&&o.i5)o.p5=cfg.cal_em>=o.i5?cfg.p5_man:0;
+  if(cfg.ps_man!=null&&cfg.cal_em&&o.is)o.ps=cfg.cal_em>=o.is?cfg.ps_man:0;
+  o.velho=cfg.cal_em&&agora-cfg.cal_em>18e5?` · lido ${hm(cfg.cal_em)}`:"";
   return o}
 const hm=ms=>new Date(ms).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 function uso(){const j=janelas(),c5=$("c5"),cs=$("cs");
-  c5.innerHTML=j.p5!=null?`5h <b>${Math.round(j.p5)}%</b> · renova ${hm(j.r5)}`:"5h <b>calibre</b>";
+  c5.innerHTML=j.p5!=null?`5h <b>${Math.round(j.p5)}%</b> · renova ${hm(j.r5)}${j.velho}`:"5h <b>calibre</b>";
   cs.innerHTML=j.ps!=null?`Semana <b>${Math.round(j.ps)}%</b> · meta agora ${Math.round(j.meta)}%`:"Semana <b>calibre</b>";
   c5.className="chip"+(j.p5>=90?" estouro":j.p5>=75?" alto":"");cs.className="chip"+(j.ps>=90?" estouro":j.ps>j.meta*1.1?" alto":"");
   let t="";if(j.ps>=90||j.p5>=90)t="Uso acima de 90%: cuidado, os agentes não diminuem o ritmo sozinhos.";else if(j.ps!=null&&j.meta>0&&j.ps>j.meta*1.1)t="Uso acima da meta da semana.";
@@ -233,10 +233,8 @@ $("flogin").addEventListener("submit",async e=>{e.preventDefault();$("mlg").text
 $("fcal").addEventListener("submit",async e=>{e.preventDefault();$("mcl").textContent="";
   const agora=Date.now(),[hh,mm]=$("r5").value.split(":").map(Number),d=new Date();d.setHours(hh,mm,0,0);let r5=d.getTime();if(r5<agora)r5+=864e5;
   const rs=new Date($("rs").value).getTime(),p5=+$("p5").value,ps=+$("ps").value;if(!(rs>agora)){$("mcl").textContent="A renovação da semana precisa ser no futuro.";return}
-  const t5=somaDesde(r5-5*36e5),ts=somaDesde(rs-7*864e5),linhas=[{chave:"reset_5h",valor:r5},{chave:"reset_sem",valor:rs},{chave:"p5_man",valor:p5},{chave:"ps_man",valor:ps},{chave:"cal_em",valor:agora}];
-  if(p5>0&&t5>0)linhas.push({chave:"tok_pct_5h",valor:Math.round(t5/p5)});if(ps>0&&ts>0)linhas.push({chave:"tok_pct_sem",valor:Math.round(ts/ps)});
-  try{await api("config?on_conflict=chave",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(linhas)});$("mcal").style.display="none";await carregar();
-    if(linhas.length<7)$("st").textContent="Calibração salva em parte: ainda não há tokens registrados nessa janela."}catch(x){$("mcl").textContent="Não salvou ("+x.message+"). Tente de novo em um minuto."}});
+  const linhas=[{chave:"reset_5h",valor:r5},{chave:"reset_sem",valor:rs},{chave:"p5_man",valor:p5},{chave:"ps_man",valor:ps},{chave:"cal_em",valor:agora}];
+  try{await api("config?on_conflict=chave",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(linhas)});$("mcal").style.display="none";await carregar()}catch(x){$("mcl").textContent="Não salvou ("+x.message+"). Tente de novo em um minuto."}});
 function painel(){const A=ANDARES[foco],pn=$("painel"),hora=d=>new Date(d).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
   const sts=A.a.map(statusDe),ativos=sts.filter(s=>s==="trabalhando").length,hoje=ponto.filter(r=>A.a.includes(r.agente)&&hojeLocal(r.criado_em)),pend=fila.filter(f=>A.a.includes(f.agente));
   const bt=f=>ses?`<div class="bts"><button class="sim" data-id="${+f.id}" data-d="aprovado">Aprovar</button><button class="nao" data-id="${+f.id}" data-d="negado">Recusar</button></div>`:`<div class="bts"><button class="ent" data-login="1">Entre para aprovar</button></div>`;
@@ -393,9 +391,8 @@ for(let i=0;i<N;i++){const g=new THREE.Group();g.position.y=Y0+i*HF;predio.add(g
   const mul={S:[],N:[],L:[],O:[]};for(let x=-W/2;x<=W/2+.01;x+=W/6){mul.S.push(box(g,.12,HF-.45,.14,x,0,D/2,M.det));mul.N.push(box(g,.12,HF-.45,.14,x,0,-D/2,M.det))}
   for(let z=-D/2;z<=D/2+.01;z+=D/4){mul.L.push(box(g,.14,HF-.45,.12,W/2,0,z,M.det));mul.O.push(box(g,.14,HF-.45,.12,-W/2,0,z,M.det))}
   const luz=new THREE.PointLight(0xfff0d8,0,26,1.6);luz.position.set(0,HF-1,0);g.add(luz);
-  const alerta=new THREE.PointLight(0xff2020,0,30,1.4);alerta.position.set(0,HF-1.2,0);g.add(alerta);
   const hit=new THREE.Mesh(GB,new THREE.MeshBasicMaterial({visible:false}));hit.scale.set(W+1.4,HF,D+1.4);hit.position.y=HF/2;hit.userData.andar=i;g.add(hit);
-  andares.push({g,led,luz,alerta,luzTeto,vid,mul,hit,piso,teto,ledsF})}
+  andares.push({g,led,luz,luzTeto,vid,mul,hit,piso,teto,ledsF})}
 // colunas de canto
 const H_TOT=Y0+N*HF,colunas=[];for(const[x,z]of[[-1,-1],[1,-1],[-1,1],[1,1]])colunas.push(box(predio,.8,H_TOT-Y0,.8,x*(W/2+.3),Y0,z*(D/2+.3),M.est));
 // cobertura e letreiro
@@ -565,9 +562,8 @@ function frame(){const dt=Math.min(.05,relogio.getDelta()),t=relogio.elapsedTime
   coqueiros.forEach(c=>{c.copa.rotation.z=Math.sin(t*.9+c.f)*.06;c.copa.rotation.x=Math.cos(t*.7+c.f)*.04});
   nuvens.forEach(n=>{n.position.x+=dt*2;if(n.position.x>700)n.position.x=-700});
   espuma.material.opacity=.45+Math.sin(t*1.2)*.25;espuma.position.z=-45+Math.sin(t*1.2)*1.2;
-  const pisca=Math.sin(t*7)>0;
-  andares.forEach((A,i)=>{const sts=ANDARES[i].a.map(statusDe),trab=sts.includes("trabalhando"),erro=sts.includes("erro");
-    A.luz.intensity=(trab?18:4)*(.3+noite);A.alerta.intensity=erro&&pisca?60:0;A.led.emissive.set(erro&&pisca?0xff3030:0x8DAFC8);A.led.emissiveIntensity=3.2+noite*2});
+  andares.forEach((A,i)=>{const sts=ANDARES[i].a.map(statusDe),trab=sts.includes("trabalhando");
+    A.luz.intensity=(trab?18:4)*(.3+noite);A.led.emissiveIntensity=3.2+noite*2});
   anim.forEach(f=>f(t));
   bon.forEach(b=>{animaBoneco(b,dt,t);const fala=foco===b.i&&b.fala;b.balao.visible=fala;b.plaq.visible=foco===b.i;b.excl.visible=!!b.espera&&(foco<0||foco===b.i);if(fala)b.bl.textContent=ultima(b.ag)||"Trabalhando…"});
   comp.render();rot.render(S,C);medir();requestAnimationFrame(frame)}
