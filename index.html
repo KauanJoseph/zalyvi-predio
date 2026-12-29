@@ -284,9 +284,9 @@ $("nfecha").onclick=()=>so("");addEventListener("popstate",()=>so(""));
 /* ================= mapa ================= */
 const AG=ANDARES.flatMap((A,i)=>A.a.map(id=>({id,i}))),P={},cv=$("cv"),x=cv.getContext("2d");let W,H;
 const temSat=A=>A.a.length>1,nome=id=>esc(PERFIL[id][0]);
-$("palco").insertAdjacentHTML("beforeend",`<button class="no vigia" id="n-vigia" title="Recarregar a página"><img src="assets/logo-zv.png" alt="Zalyvi"><b>Vigia<small>…</small></b></button>`+ANDARES.map((A,i)=>`<button class="no" id="n-s${i}" data-s="${i}"><svg viewBox="0 0 24 24" aria-hidden="true">${A.i}</svg><b>${esc(A.n)}<small>…</small></b></button>`+(temSat(A)?A.a.map(id=>`<button class="no sat" id="n-${id}" data-s="${i}" style="--d:32px"><b>${nome(id)}</b></button>`).join(""):"")).join(""));
+$("palco").insertAdjacentHTML("beforeend",`<button class="no vigia" id="n-vigia"><img src="assets/logo-zv.png" alt="Zalyvi"><b>Vigia<small>…</small></b></button>`+ANDARES.map((A,i)=>`<button class="no" id="n-s${i}" data-s="${i}"><svg viewBox="0 0 24 24" aria-hidden="true">${A.i}</svg><b>${esc(A.n)}<small>…</small></b></button>`+(temSat(A)?A.a.map(id=>`<button class="no sat" id="n-${id}" data-s="${i}" style="--d:32px"><b>${nome(id)}</b></button>`).join(""):"")).join(""));
 $("ags").innerHTML=AG.map(a=>`<button class="sala" id="l-${a.id}" data-s="${a.i}"><span>${nome(a.id)}<small>…</small></span><i></i></button>`).join("");
-document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>entrar(+b.dataset.s));$("logo").onclick=$("n-vigia").onclick=()=>location.reload();
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>entrar(+b.dataset.s));$("logo").onclick=()=>location.reload();$("n-vigia").onclick=()=>abrirGav("hoje");
 function medir(){W=$("palco").clientWidth;H=$("palco").clientHeight;const r=Math.min(devicePixelRatio,2),cel=innerWidth<=820,k=cel?.72:1;
   cv.width=W*r;cv.height=H*r;x.setTransform(r,0,0,r,0,0);
   const por=(id,px,py,d)=>{P[id]=[px,py];const e=$("n-"+id);e.style.left=px+"px";e.style.top=py+"px";if(d)e.style.setProperty("--d",d+"px")};
